@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { SiCoffeescript } from "react-icons/si";
-import { FaUserCircle, FaBox, FaSearch } from "react-icons/fa";
-import Link from "next/link";
+import { useEffect, useState, useCallback } from "react";
 import { supabase } from "@/lib/supabase";
 import { useRouter } from "next/navigation";
+import { FaSearch } from "react-icons/fa";
+import { Sidebar } from "@/components/dashboard/Sidebar";
+import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
+import { Pagination } from "@/components/dashboard/Pagination";
 
 interface SupabaseOrder {
   id: string;
@@ -21,13 +22,65 @@ interface SupabaseOrder {
 
 export default function AdminDashboard() {
   const [orders, setOrders] = useState<SupabaseOrder[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [revenue, setRevenue] = useState(0);
   const [role, setRole] = useState("Loading...");
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
+  // Pagination & Filters State
+  const [page, setPage] = useState(1);
+  const itemsPerPage = 10;
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [sortBy, setSortBy] = useState("Date (Newest)");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  const fetchOrders = useCallback(async () => {
+    const from = (page - 1) * itemsPerPage;
+    const to = from + itemsPerPage - 1;
+
+    let query = supabase.from("orders").select("*", { count: "exact" });
+
+    // Filters
+    if (statusFilter !== "All") {
+      query = query.eq("payment_status", statusFilter);
+    }
+    
+    // Search
+    if (searchQuery) {
+      query = query.or(`customer_name.ilike.%${searchQuery}%,id.ilike.%${searchQuery}%`);
+    }
+
+    // Sorting
+    if (sortBy === "Date (Newest)") {
+      query = query.order("created_at", { ascending: false });
+    } else if (sortBy === "Date (Oldest)") {
+      query = query.order("created_at", { ascending: true });
+    } else if (sortBy === "Amount (Highest)") {
+      query = query.order("total_amount", { ascending: false });
+    } else if (sortBy === "Amount (Lowest)") {
+      query = query.order("total_amount", { ascending: true });
+    }
+
+    const { data, count, error } = await query.range(from, to);
+
+    if (data) {
+      setOrders(data as SupabaseOrder[]);
+      setTotalOrders(count || 0);
+    }
+    
+    // Fetch total revenue independently (overall)
+    const { data: revData } = await supabase.from("orders").select("total_amount").eq("payment_status", "Paid");
+    if (revData) {
+      const totalRev = revData.reduce((acc, curr) => acc + curr.total_amount, 0);
+      setRevenue(totalRev);
+    }
+    
+    setLoading(false);
+  }, [page, statusFilter, sortBy, searchQuery]);
+
   useEffect(() => {
-    async function fetchData() {
-      // 1. Get role & authenticate
+    async function checkAuth() {
       const { data: { session } } = await supabase.auth.getSession();
       
       if (!session?.user) {
@@ -43,165 +96,169 @@ export default function AdminDashboard() {
       }
 
       setRole(profile.role.charAt(0).toUpperCase() + profile.role.slice(1));
-
-      // 2. Fetch initial orders
-      const { data: ordersData, error } = await supabase
-        .from('orders')
-        .select('*')
-        .order('created_at', { ascending: false });
-        
-      if (ordersData) {
-        setOrders(ordersData as SupabaseOrder[]);
-      }
-      setLoading(false);
     }
     
-    fetchData();
+    checkAuth();
+  }, [router]);
 
-    // 3. Subscribe to real-time changes
+  useEffect(() => {
+    fetchOrders();
+
+    // Subscribe to real-time changes
     const channel = supabase
       .channel('orders_channel')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, (payload) => {
-        if (payload.eventType === 'INSERT') {
-          setOrders(prev => [payload.new as SupabaseOrder, ...prev]);
-        } else if (payload.eventType === 'UPDATE') {
-          setOrders(prev => prev.map(o => o.id === payload.new.id ? payload.new as SupabaseOrder : o));
-        } else if (payload.eventType === 'DELETE') {
-          setOrders(prev => prev.filter(o => o.id !== payload.old.id));
-        }
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        fetchOrders(); // Refetch to keep pagination accurate
       })
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, []);
+  }, [fetchOrders]);
 
-  if (loading) {
+  if (loading && role === "Loading...") {
     return <div className="min-h-screen bg-gray-50 flex items-center justify-center font-bold text-gray-500">Loading Dashboard...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      {/* Sidebar / Header */}
-      <div className="bg-[#684120] text-white py-4 px-6 shadow-md flex items-center justify-between sticky top-0 z-50">
-        <div className="flex items-center gap-3">
-          <SiCoffeescript size={28} />
-          <span className="text-xl font-bold tracking-wider">ADMIN PORTAL</span>
-        </div>
-        <div className="flex items-center gap-6">
-          <Link href="/" className="text-sm font-medium hover:text-orange-200 transition-colors">
-            View Live Site
-          </Link>
-          <div className="flex items-center gap-2">
-            <FaUserCircle size={24} />
-            <span className="font-semibold text-sm">{role}</span>
-          </div>
-        </div>
-      </div>
-
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
+    <div className="min-h-screen bg-gray-50 flex selection:bg-[#5a3f31] selection:text-white">
+      <Sidebar />
+      
+      <div className="flex-1 md:ml-64 flex flex-col h-screen overflow-hidden">
+        <AdminNavbar role={role} />
         
-        {/* Stats Row */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6 mb-8">
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-orange-100 text-[#684120] flex items-center justify-center">
-              <FaBox size={20} />
+        <main className="flex-1 overflow-y-auto p-6 sm:p-8">
+          <div className="max-w-6xl mx-auto">
+            
+            {/* Stats Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
+              <div className="bg-white rounded-md p-5 border border-gray-100 flex flex-col justify-center">
+                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1.5">Total Orders</p>
+                <h3 className="text-2xl font-bold text-gray-900 tracking-tight">{totalOrders}</h3>
+              </div>
+              
+              <div className="bg-white rounded-md p-5 border border-gray-100 flex flex-col justify-center">
+                <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider mb-1.5">Paid Revenue</p>
+                <h3 className="text-2xl font-bold text-gray-900 tracking-tight">
+                  RS. {revenue.toLocaleString()}
+                </h3>
+              </div>
             </div>
-            <div>
-              <p className="text-sm text-gray-500 font-medium">Total Orders</p>
-              <h3 className="text-2xl font-bold text-gray-900">{orders.length}</h3>
-            </div>
-          </div>
-          
-          <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-green-100 text-green-700 flex items-center justify-center">
-              <span className="font-bold text-xl">RS</span>
-            </div>
-            <div>
-              <p className="text-sm text-gray-500 font-medium">Revenue</p>
-              <h3 className="text-2xl font-bold text-gray-900">
-                {orders.reduce((acc, order) => acc + order.total_amount, 0).toLocaleString()}
-              </h3>
-            </div>
-          </div>
-        </div>
 
-        {/* Orders Table Container */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
-          <div className="p-6 border-b border-gray-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <h2 className="text-xl font-bold text-gray-900">Recent Orders</h2>
-            <div className="relative">
-              <input 
-                type="text" 
-                placeholder="Search orders..." 
-                className="pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-[#684120] w-full sm:w-64"
-              />
-              <FaSearch className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-            </div>
-          </div>
+            {/* Controls */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <select 
+                  value={statusFilter} 
+                  onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+                  className="px-3 py-1.5 bg-white border border-gray-200 rounded text-xs font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#5a3f31]"
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Awaiting Payment">Awaiting Payment</option>
+                  <option value="Paid">Paid</option>
+                </select>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-gray-50/50 text-gray-500 text-sm">
-                  <th className="p-4 font-semibold border-b border-gray-100">Order ID & Date</th>
-                  <th className="p-4 font-semibold border-b border-gray-100">Customer</th>
-                  <th className="p-4 font-semibold border-b border-gray-100">Shipping (Courier)</th>
-                  <th className="p-4 font-semibold border-b border-gray-100">Items</th>
-                  <th className="p-4 font-semibold border-b border-gray-100">Total Amount</th>
-                  <th className="p-4 font-semibold border-b border-gray-100">Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100 text-sm">
-                {orders.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="p-8 text-center text-gray-500">
-                      No orders found in the database. Go to the live site and place a test order!
-                    </td>
-                  </tr>
-                ) : (
-                  orders.map((order) => (
-                    <tr key={order.id} className="hover:bg-gray-50/50 transition-colors">
-                      <td className="p-4">
-                        <div className="font-mono font-medium text-gray-900">{order.id.slice(0, 8)}</div>
-                        <div className="text-xs text-gray-500 mt-1">{new Date(order.created_at).toLocaleDateString()}</div>
-                      </td>
-                      <td className="p-4">
-                        <div className="font-semibold text-gray-900">{order.customer_name}</div>
-                        <div className="text-xs text-gray-500 mt-1">{order.customer_phone}</div>
-                      </td>
-                      <td className="p-4 max-w-[200px]">
-                        <div className="text-gray-900 line-clamp-2" title={order.shipping_address}>
-                          {order.shipping_address}
-                        </div>
-                        <span className="inline-block px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-bold mt-1">
-                          {order.courier}
-                        </span>
-                      </td>
-                      <td className="p-4">
-                        <div className="text-xs text-gray-600 max-w-[150px] line-clamp-2" title={order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}>
-                          {order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}
-                        </div>
-                      </td>
-                      <td className="p-4 font-bold text-gray-900">
-                        RS. {order.total_amount.toLocaleString()}
-                      </td>
-                      <td className="p-4">
-                        <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                          order.payment_status === "Awaiting Payment" ? "bg-amber-100 text-amber-800" :
-                          order.payment_status === "Paid" ? "bg-green-100 text-green-800" : "bg-gray-100 text-gray-800"
-                        }`}>
-                          {order.payment_status}
-                        </span>
-                      </td>
+                <select 
+                  value={sortBy} 
+                  onChange={(e) => setSortBy(e.target.value)}
+                  className="px-3 py-1.5 bg-white border border-gray-200 rounded text-xs font-semibold text-gray-700 focus:outline-none focus:ring-1 focus:ring-[#5a3f31]"
+                >
+                  <option value="Date (Newest)">Newest First</option>
+                  <option value="Date (Oldest)">Oldest First</option>
+                  <option value="Amount (Highest)">Highest Amount</option>
+                  <option value="Amount (Lowest)">Lowest Amount</option>
+                </select>
+              </div>
+
+              <div className="relative">
+                <input 
+                  type="text" 
+                  placeholder="Search order ID or name..." 
+                  value={searchQuery}
+                  onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
+                  className="pl-8 pr-3 py-1.5 bg-white border border-gray-200 rounded text-xs focus:outline-none focus:ring-1 focus:ring-[#5a3f31] focus:border-[#5a3f31] w-full sm:w-64 transition-all placeholder:text-gray-400 font-semibold text-gray-700"
+                />
+                <FaSearch size={10} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              </div>
+            </div>
+
+            {/* Orders Table Container */}
+            <div className="bg-white rounded-md border border-gray-100 overflow-hidden flex flex-col">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="text-[10px] text-gray-400 uppercase tracking-wider border-b border-gray-100">
+                      <th className="px-5 py-3 font-semibold">Order ID</th>
+                      <th className="px-5 py-3 font-semibold">Customer</th>
+                      <th className="px-5 py-3 font-semibold">Shipping</th>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Items</th>
+                      <th className="px-5 py-3 font-semibold whitespace-nowrap">Total</th>
+                      <th className="px-5 py-3 font-semibold">Status</th>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-xs font-semibold text-gray-400">Loading orders...</td>
+                      </tr>
+                    ) : orders.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-8 text-center text-xs font-semibold text-gray-400">
+                          No orders found matching your criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      orders.map((order) => (
+                        <tr key={order.id} className="hover:bg-gray-50/50 transition-colors group">
+                          <td className="px-5 py-4">
+                            <div className="font-mono text-[11px] font-bold text-gray-900 uppercase">{order.id.slice(0, 8)}</div>
+                            <div className="text-[10px] text-gray-400 mt-1">{new Date(order.created_at).toLocaleDateString()}</div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="text-xs font-semibold text-gray-800">{order.customer_name}</div>
+                            <div className="text-[10px] text-gray-400 mt-1 font-mono">{order.customer_phone}</div>
+                          </td>
+                          <td className="px-5 py-4 max-w-[180px]">
+                            <div className="text-[11px] text-gray-500 truncate" title={order.shipping_address}>
+                              {order.shipping_address}
+                            </div>
+                            <div className="text-[10px] font-semibold text-gray-400 mt-1 uppercase tracking-wider">
+                              {order.courier}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4">
+                            <div className="text-[11px] text-gray-500 max-w-[160px] truncate leading-relaxed" title={order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}>
+                              {order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 text-xs font-bold text-gray-900 tracking-tight">
+                            RS. {order.total_amount.toLocaleString()}
+                          </td>
+                          <td className="px-5 py-4">
+                            <span className={`inline-flex items-center px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider border ${
+                              order.payment_status === "Awaiting Payment" ? "bg-orange-50 text-orange-600 border-orange-100/50" :
+                              order.payment_status === "Paid" ? "bg-green-50 text-green-600 border-green-100/50" : "bg-gray-50 text-gray-600 border-gray-200/50"
+                            }`}>
+                              {order.payment_status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              
+              <Pagination 
+                currentPage={page} 
+                totalItems={totalOrders} 
+                itemsPerPage={itemsPerPage} 
+                onPageChange={setPage} 
+              />
+            </div>
           </div>
-        </div>
+        </main>
       </div>
     </div>
   );

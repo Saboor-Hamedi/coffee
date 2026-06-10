@@ -90,7 +90,7 @@ export const metadata: Metadata = {
   },
 };
 
-import { Navbar } from "@/components/Navbar/Navbar";
+import { NavbarWrapper } from "@/components/Navbar/NavbarWrapper";
 import { CartProvider } from "@/context/CartContext";
 
 export default function RootLayout({
@@ -114,7 +114,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <CartProvider>
-          <Navbar />
+          <NavbarWrapper />
           {children}
         </CartProvider>
       </body>
