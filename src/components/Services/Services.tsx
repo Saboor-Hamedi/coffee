@@ -23,7 +23,9 @@ export function Services() {
         .from("products")
         .select("*")
         .eq("is_available", true)
-        .order("created_at", { ascending: true });
+        // Sort descending to show newest products first
+        .order("created_at", { ascending: false })
+        .limit(6);
 
       if (!error && data) {
         setProducts(data);
@@ -67,17 +69,13 @@ export function Services() {
               {products.map((product) => (
                 <div
                   key={product.id}
-                  data-aos="fade-up"
-                  data-aos-delay={product.aos_delay || "100"}
-                  className="rounded-2xl bg-white hover:bg-primary hover:text-white relative shadow-xl duration-500 group w-full max-w-[300px]"
+                  className="rounded-2xl bg-white hover:bg-primary hover:text-white relative shadow-xl duration-500 group w-full max-w-[300px] animate-in fade-in zoom-in duration-500"
                 >
-                  <div className="h-[122px]">
-                    <Image
+                  <div className="h-[122px] flex items-center justify-center">
+                    <img
                       src={product.image_url || "/coffee2.png"}
                       alt={product.name}
-                      width={200}
-                      height={122}
-                      className="max-w-[200px] block mx-auto transform -translate-y-14 group-hover:scale-105 group-hover:rotate-6 duration-300 object-contain"
+                      className="max-w-[200px] max-h-[122px] block mx-auto transform -translate-y-14 group-hover:scale-105 group-hover:rotate-6 duration-300 object-contain"
                     />
                   </div>
                   <div className="p-4 text-center">

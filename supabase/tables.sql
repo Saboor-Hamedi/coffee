@@ -171,3 +171,22 @@ VALUES
   ('Americano', 'Clean and balanced taste with a lighter, longer sip.', 'Rp 65.000', '/coffee-white.png', '300'),
   ('Cappuccino', 'Velvety milk foam layered over rich, aromatic espresso.', 'Rp 75.000', '/coffee2.png', '500')
 ON CONFLICT DO NOTHING;
+
+
+
+-- Create a public bucket for product images
+INSERT INTO storage.buckets (id, name, public) 
+VALUES ('products', 'products', true);
+
+-- Allow public access to view the images
+CREATE POLICY "Public Access" 
+ON storage.objects FOR SELECT 
+USING (bucket_id = 'products');
+
+-- Allow authenticated admins to upload images
+CREATE POLICY "Auth Insert" 
+ON storage.objects FOR INSERT 
+WITH CHECK (
+    bucket_id = 'products' 
+    AND auth.role() = 'authenticated'
+);

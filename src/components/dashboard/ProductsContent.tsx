@@ -73,8 +73,8 @@ export function ProductsContent() {
     setFormData({
       name: "",
       description: "",
-      price: "Rp 0",
-      image_url: "/coffee2.png", // Default fallback image
+      price: "", 
+      image_url: "", 
       aos_delay: "100",
       is_available: true
     });
@@ -234,8 +234,8 @@ export function ProductsContent() {
       {/* Product Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-md overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb]">
+          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb] shrink-0">
               <h3 className="text-lg font-bold text-[#3d261d]">
                 {editingProduct ? "Edit Product" : "Add New Product"}
               </h3>
@@ -247,82 +247,156 @@ export function ProductsContent() {
               </button>
             </div>
             
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div>
-                <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Product Name</label>
-                <input 
-                  required
-                  type="text" 
-                  value={formData.name}
-                  onChange={(e) => setFormData({...formData, name: e.target.value})}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
-                  placeholder="e.g. Caramel Macchiato"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Description</label>
-                <textarea 
-                  required
-                  value={formData.description}
-                  onChange={(e) => setFormData({...formData, description: e.target.value})}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all resize-none h-20"
-                  placeholder="Describe the coffee..."
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Price</label>
-                  <input 
-                    required
-                    type="text" 
-                    value={formData.price}
-                    onChange={(e) => setFormData({...formData, price: e.target.value})}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
-                    placeholder="Rp 55.000"
-                  />
-                </div>
+            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 
-                <div>
-                  <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Status</label>
-                  <select 
-                    value={formData.is_available ? "true" : "false"}
-                    onChange={(e) => setFormData({...formData, is_available: e.target.value === "true"})}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
-                  >
-                    <option value="true">Available</option>
-                    <option value="false">Hidden</option>
-                  </select>
+                {/* Left Column: Details */}
+                <div className="space-y-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Product Name</label>
+                    <input 
+                      required
+                      type="text" 
+                      value={formData.name}
+                      onChange={(e) => setFormData({...formData, name: e.target.value})}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                      placeholder="e.g. Caramel Macchiato"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between items-end mb-1.5">
+                      <label htmlFor="desc" className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Description</label>
+                      <span className={`text-[10px] font-bold ${(formData.description || "").length >= 150 ? "text-red-500" : "text-gray-400"}`}>
+                        {formData.description ? formData.description.length : 0} / 150 characters
+                      </span>
+                    </div>
+                    <textarea 
+                      id="desc"
+                      required
+                      maxLength={150}
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all resize-none h-24"
+                      placeholder="Describe the coffee..."
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Price</label>
+                      <div className="relative">
+                        <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[12px] font-bold text-gray-400 select-none">
+                          Rp
+                        </span>
+                        <input 
+                          required
+                          type="text" 
+                          value={(formData.price || "").replace(/^Rp\s*/i, '')}
+                          onChange={(e) => setFormData({...formData, price: `Rp ${e.target.value}`})}
+                          className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                          placeholder="55.000"
+                        />
+                      </div>
+                    </div>
+                    
+                    <div>
+                      <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Status</label>
+                      <select 
+                        value={formData.is_available ? "true" : "false"}
+                        onChange={(e) => setFormData({...formData, is_available: e.target.value === "true"})}
+                        className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                      >
+                        <option value="true">Available</option>
+                        <option value="false">Hidden</option>
+                      </select>
+                    </div>
+                  </div>
                 </div>
+
+                {/* Right Column: Image */}
+                <div className="flex flex-col h-full">
+                  <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
+                    <FaImage /> Image Options
+                  </label>
+                  
+                  {/* URL Input */}
+                  <input 
+                    type="text" 
+                    value={formData.image_url}
+                    onChange={(e) => setFormData({...formData, image_url: e.target.value})}
+                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all text-[#3d261d] mb-3"
+                    placeholder="Paste Image URL or path (e.g. /coffee2.png)"
+                  />
+
+                  {/* Custom File Upload Button */}
+                  <div className="relative group">
+                    <input 
+                      type="file" 
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        
+                        // Show temporary local preview instantly
+                        const tempUrl = URL.createObjectURL(file);
+                        setFormData({...formData, image_url: tempUrl});
+                        
+                        // Upload to Supabase Storage
+                        const fileExt = file.name.split('.').pop();
+                        const fileName = `${Math.random()}.${fileExt}`;
+                        const { data, error } = await supabase.storage.from('products').upload(fileName, file);
+                        
+                        if (data) {
+                          const { data: { publicUrl } } = supabase.storage.from('products').getPublicUrl(fileName);
+                          setFormData({...formData, image_url: publicUrl});
+                        } else if (error) {
+                          alert("Failed to upload image. Did you create the Supabase storage bucket?");
+                          console.error(error);
+                        }
+                      }}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
+                    />
+                    <div className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium flex items-center justify-center gap-2 group-hover:bg-gray-100 transition-colors text-gray-600">
+                      Upload File...
+                    </div>
+                  </div>
+                  
+                  {/* Live Image Preview Container */}
+                  <div className="mt-4 flex-1 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center bg-gray-50/50 p-4 relative overflow-hidden min-h-[160px]">
+                    {formData.image_url ? (
+                      <img 
+                        src={formData.image_url} 
+                        alt="Live Preview" 
+                        className="absolute inset-0 w-full h-full object-contain p-2"
+                        onError={(e) => {
+                          (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%23cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
+                        }}
+                      />
+                    ) : (
+                      <div className="text-center text-gray-400">
+                        <FaImage size={32} className="mx-auto mb-2 opacity-50" />
+                        <p className="text-xs font-medium">No Image Uploaded</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
-                  <FaImage /> Image Path or URL
-                </label>
-                <input 
-                  type="text" 
-                  value={formData.image_url}
-                  onChange={(e) => setFormData({...formData, image_url: e.target.value})}
-                  className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all text-gray-500"
-                  placeholder="/coffee2.png or https://..."
-                />
-                <p className="text-[10px] text-gray-400 mt-1">Use a local path like `/coffee2.png` or an external URL.</p>
-              </div>
-
-              <div className="pt-4 flex gap-3">
+              {/* Action Buttons */}
+              <div className="pt-6 mt-6 border-t border-gray-100 flex justify-end gap-3">
                 <button 
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="flex-1 px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-sm transition-colors"
+                  className="px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-sm transition-colors"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit"
-                  disabled={isSubmitting}
-                  className="flex-1 px-4 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50"
+                  disabled={isSubmitting || (formData.description || "").length > 150}
+                  className="px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50"
                 >
                   {isSubmitting ? "Saving..." : "Save Product"}
                 </button>

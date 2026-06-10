@@ -66,7 +66,8 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             cartItems.map((item) => (
               <div key={item.id} className="flex gap-4 items-center bg-white group">
                 <div className="relative w-16 h-16 rounded-md overflow-hidden bg-gray-50 shrink-0 border border-gray-100 p-1">
-                  <Image src={item.image || '/coffee_logo.png'} alt={item.name} fill className="object-contain" />
+                  {/* Swapped item.image with item.image_url and using standard img to prevent crashes */}
+                  <img src={item.image_url || '/coffee2.png'} alt={item.name} className="w-full h-full object-contain" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex justify-between items-start mb-1">

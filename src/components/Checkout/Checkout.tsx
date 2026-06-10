@@ -215,7 +215,7 @@ export default function Checkout() {
             {cartItems.map((item) => (
               <div key={item.id} className="flex gap-3 items-start">
                 <div className="relative w-12 h-12 rounded-md overflow-hidden bg-white shrink-0 border border-gray-200 flex items-center justify-center p-1">
-                  <Image src={item.image} alt={item.name} fill className="object-contain" />
+                  <img src={item.image_url || '/coffee2.png'} alt={item.name} className="w-full h-full object-contain" />
                 </div>
                 <div className="flex-1">
                   <h3 className="font-semibold text-xs text-gray-800 leading-tight mb-1">{item.name}</h3>
