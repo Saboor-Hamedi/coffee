@@ -1,0 +1,306 @@
+"use client";
+
+import { useEffect, useState, useCallback } from "react";
+import { supabase } from "@/lib/supabase";
+import { FaSearch, FaBoxOpen, FaDollarSign } from "react-icons/fa";
+import { Pagination } from "@/components/dashboard/Pagination";
+import { Sidebar } from "@/components/dashboard/Sidebar";
+import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
+
+interface SupabaseOrder {
+  id: string;
+  customer_name: string;
+  customer_phone: string;
+  shipping_address: string;
+  courier: string;
+  total_amount: number;
+  payment_status: string;
+  items: Array<{ name: string; quantity: number }>;
+  created_at: string;
+}
+
+export function DashboardContent() {
+  const [orders, setOrders] = useState<SupabaseOrder[]>([]);
+  const [totalOrders, setTotalOrders] = useState(0);
+  const [revenue, setRevenue] = useState(0);
+  const [role, setRole] = useState("Loading...");
+  const [loading, setLoading] = useState(true);
+  
+  // UI State
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  // Pagination & Filters State
+  const [page, setPage] = useState(1);
+  const itemsPerPage = 10;
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [sortBy, setSortBy] = useState("Date (Newest)");
+  
+  // Debounced Search State
+  const [localSearchQuery, setLocalSearchQuery] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  // Debounce the search input
+  useEffect(() => {
+    const handler = setTimeout(() => {
+      setSearchQuery(localSearchQuery);
+      setPage(1); // Reset to page 1 on new search
+    }, 300);
+    return () => clearTimeout(handler);
+  }, [localSearchQuery]);
+
+  const fetchOrders = useCallback(async () => {
+    const from = (page - 1) * itemsPerPage;
+    const to = from + itemsPerPage - 1;
+
+    let query;
+    
+    // If we have a search query, use the custom database RPC for UUID text searching
+    if (searchQuery.trim() !== "") {
+      query = supabase.rpc("search_orders", { search_term: searchQuery }, { count: "exact" });
+    } else {
+      // Otherwise use the standard fast table query
+      query = supabase.from("orders").select("*", { count: "exact" });
+    }
+
+    if (statusFilter !== "All") {
+      query = query.eq("payment_status", statusFilter);
+    }
+
+    if (sortBy === "Date (Newest)") {
+      query = query.order("created_at", { ascending: false });
+    } else if (sortBy === "Date (Oldest)") {
+      query = query.order("created_at", { ascending: true });
+    } else if (sortBy === "Amount (Highest)") {
+      query = query.order("total_amount", { ascending: false });
+    } else if (sortBy === "Amount (Lowest)") {
+      query = query.order("total_amount", { ascending: true });
+    }
+
+    const { data, count } = await query.range(from, to);
+
+    if (data) {
+      setOrders(data as SupabaseOrder[]);
+      setTotalOrders(count || 0);
+    }
+    
+    const { data: revData } = await supabase.from("orders").select("total_amount").eq("payment_status", "Paid");
+    if (revData) {
+      const totalRev = revData.reduce((acc, curr) => acc + curr.total_amount, 0);
+      setRevenue(totalRev);
+    }
+    
+    setLoading(false);
+  }, [page, statusFilter, sortBy, searchQuery]);
+
+  useEffect(() => {
+    async function fetchRole() {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.user) return;
+
+      const { data: profile } = await supabase.from('user_profiles').select('role').eq('id', session.user.id).single();
+      if (profile) {
+        setRole(profile.role.charAt(0).toUpperCase() + profile.role.slice(1));
+      }
+    }
+    
+    fetchRole();
+  }, []);
+
+  useEffect(() => {
+    fetchOrders();
+
+    const channel = supabase
+      .channel('orders_channel')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
+        fetchOrders();
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [fetchOrders]);
+
+  useEffect(() => {
+    if (window.innerWidth >= 1024) {
+      setIsSidebarOpen(true);
+    }
+  }, []);
+
+  if (loading && role === "Loading...") {
+    return <div className="min-h-screen bg-[#fdfbfb] flex items-center justify-center font-bold text-[#8c6b5d]">Loading Dashboard...</div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-[#fdfbfb] flex selection:bg-[#5a3f31] selection:text-white">
+      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
+      
+      <div className={`flex-1 flex flex-col h-screen overflow-hidden transition-all duration-300 ease-in-out ${isSidebarOpen ? "lg:ml-64" : "ml-0"}`}>
+        <AdminNavbar role={role} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
+        
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
+          <div className="max-w-6xl mx-auto space-y-6">
+            
+            {/* Header Area */}
+            <div>
+              <h2 className="text-2xl font-bold text-[#3d261d]">Dashboard Overview</h2>
+              <p className="text-[#8c6b5d] text-sm mt-1">Track your orders, revenue, and customer activity.</p>
+            </div>
+
+            {/* Enhanced Stats Row */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-5">
+              <div className="bg-white rounded-2xl p-5 lg:p-6 border border-black/5 shadow-sm flex items-center gap-5 transition-transform hover:-translate-y-1 duration-300">
+                <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-[#5a3f31]/5 flex items-center justify-center text-[#5a3f31]">
+                  <FaBoxOpen size={20} className="lg:text-[24px]" />
+                </div>
+                <div>
+                  <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">Total Orders</p>
+                  <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">{totalOrders}</h3>
+                </div>
+              </div>
+              
+              <div className="bg-white rounded-2xl p-5 lg:p-6 border border-black/5 shadow-sm flex items-center gap-5 transition-transform hover:-translate-y-1 duration-300">
+                <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+                  <FaDollarSign size={20} className="lg:text-[24px]" />
+                </div>
+                <div>
+                  <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">Paid Revenue</p>
+                  <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">
+                    RS. {revenue.toLocaleString()}
+                  </h3>
+                </div>
+              </div>
+            </div>
+
+            {/* Controls */}
+            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-3 sm:p-4 rounded-2xl border border-black/5 shadow-sm">
+              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full md:w-auto">
+                <div className="flex flex-col w-full sm:w-auto">
+                  <span className="text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1 ml-1">Status</span>
+                  <select 
+                    value={statusFilter} 
+                    onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+                    className="px-3 py-2 lg:px-4 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm font-semibold text-[#3d261d] focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all cursor-pointer w-full"
+                  >
+                    <option value="All">All Statuses</option>
+                    <option value="Awaiting Payment">Awaiting Payment</option>
+                    <option value="Paid">Paid</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-col w-full sm:w-auto">
+                  <span className="text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1 ml-1">Sort By</span>
+                  <select 
+                    value={sortBy} 
+                    onChange={(e) => setSortBy(e.target.value)}
+                    className="px-3 py-2 lg:px-4 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm font-semibold text-[#3d261d] focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all cursor-pointer w-full"
+                  >
+                    <option value="Date (Newest)">Newest First</option>
+                    <option value="Date (Oldest)">Oldest First</option>
+                    <option value="Amount (Highest)">Highest Amount</option>
+                    <option value="Amount (Lowest)">Lowest Amount</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="relative w-full md:w-72">
+                <input 
+                  type="text" 
+                  placeholder="Search order ID, name..." 
+                  value={localSearchQuery}
+                  onChange={(e) => setLocalSearchQuery(e.target.value)}
+                  className="pl-9 pr-3 py-2.5 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] w-full transition-all placeholder:text-gray-400 font-medium text-[#3d261d]"
+                />
+                <FaSearch size={12} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
+              </div>
+            </div>
+
+            {/* Orders Table Container */}
+            <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden flex flex-col">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm border-collapse">
+                  <thead>
+                    <tr className="bg-[#fdfbfb] border-b border-black/5">
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Order ID</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Customer</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider hidden md:table-cell">Shipping</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Items</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap text-right sm:text-left">Total</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-black/5">
+                    {loading ? (
+                      <tr>
+                        <td colSpan={6} className="p-12 text-center">
+                          <div className="inline-flex items-center gap-3 text-sm font-semibold text-[#8c6b5d]">
+                            <div className="w-4 h-4 border-2 border-[#8c6b5d] border-t-transparent rounded-full animate-spin"></div>
+                            Loading orders...
+                          </div>
+                        </td>
+                      </tr>
+                    ) : orders.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-12 text-center text-sm font-medium text-[#8c6b5d]">
+                          No orders found matching your criteria.
+                        </td>
+                      </tr>
+                    ) : (
+                      orders.map((order) => (
+                        <tr key={order.id} className="hover:bg-[#fdfbfb] transition-colors group">
+                          <td className="px-5 py-4 lg:px-6">
+                            <div className="font-mono text-[11px] lg:text-xs font-bold text-[#3d261d] uppercase">{order.id.slice(0, 8)}</div>
+                            <div className="text-[10px] lg:text-[11px] font-medium text-gray-400 mt-0.5">{new Date(order.created_at).toLocaleDateString()}</div>
+                          </td>
+                          <td className="px-5 py-4 lg:px-6">
+                            <div className="text-[12px] lg:text-[13px] font-bold text-[#3d261d]">{order.customer_name}</div>
+                            <div className="text-[10px] lg:text-[11px] font-medium text-gray-500 mt-0.5 font-mono">{order.customer_phone}</div>
+                          </td>
+                          <td className="px-5 py-4 lg:px-6 max-w-[180px] lg:max-w-[200px] hidden md:table-cell">
+                            <div className="text-[11px] lg:text-[12px] font-medium text-[#5a3f31] truncate" title={order.shipping_address}>
+                              {order.shipping_address}
+                            </div>
+                            <div className="inline-block mt-1 px-1.5 py-0.5 bg-gray-100 rounded text-[9px] font-bold text-gray-600 uppercase tracking-wider">
+                              {order.courier}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 lg:px-6 hidden sm:table-cell">
+                            <div className="text-[11px] lg:text-[12px] font-medium text-[#5a3f31] max-w-[140px] lg:max-w-[180px] truncate leading-relaxed" title={order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}>
+                              {order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}
+                            </div>
+                          </td>
+                          <td className="px-5 py-4 lg:px-6 text-[12px] lg:text-[13px] font-black text-[#3d261d] tracking-tight text-right sm:text-left">
+                            RS. {order.total_amount.toLocaleString()}
+                          </td>
+                          <td className="px-5 py-4 lg:px-6 text-right">
+                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[8px] lg:text-[9px] font-extrabold uppercase tracking-widest shadow-sm ${
+                              order.payment_status === "Awaiting Payment" ? "bg-[#fff7ed] text-[#ea580c] shadow-[#ea580c]/10" :
+                              order.payment_status === "Paid" ? "bg-[#f0fdf4] text-[#16a34a] shadow-[#16a34a]/10" : "bg-gray-50 text-gray-600"
+                            }`}>
+                              <span className={`w-1 h-1 rounded-full mr-1 ${
+                                order.payment_status === "Awaiting Payment" ? "bg-[#ea580c] animate-pulse" :
+                                order.payment_status === "Paid" ? "bg-[#16a34a]" : "bg-gray-400"
+                              }`}></span>
+                              {order.payment_status === "Awaiting Payment" ? "Pending" : order.payment_status}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+              
+              <Pagination 
+                currentPage={page} 
+                totalItems={totalOrders} 
+                itemsPerPage={itemsPerPage} 
+                onPageChange={setPage} 
+              />
+            </div>
+          </div>
+        </main>
+      </div>
+    </div>
+  );
+}

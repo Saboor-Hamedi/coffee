@@ -105,3 +105,69 @@ RETURNS SETOF public.orders AS $$
   SELECT * FROM public.orders WHERE id = p_order_id;
 $$ LANGUAGE sql SECURITY DEFINER;
 
+-- 5. RPC Function for Partial Order Search (Required for searching UUIDs)
+CREATE OR REPLACE FUNCTION public.search_orders(search_term TEXT)
+RETURNS SETOF public.orders AS $$
+  SELECT *
+  FROM public.orders
+  WHERE 
+    id::text ILIKE '%' || search_term || '%'
+    OR customer_name ILIKE '%' || search_term || '%'
+    OR customer_phone ILIKE '%' || search_term || '%';
+$$ LANGUAGE sql SECURITY DEFINER;
+
+
+-- =======================================================
+-- 6. PRODUCTS TABLE (Dynamic Menu)
+-- =======================================================
+CREATE TABLE IF NOT EXISTS public.products (
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    price TEXT NOT NULL,
+    image_url TEXT,
+    aos_delay TEXT DEFAULT '100',
+    is_available BOOLEAN DEFAULT true,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS
+ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
+
+-- Product Policies
+-- Anyone can view available products
+CREATE POLICY "Products are viewable by everyone" ON public.products
+    FOR SELECT USING (true);
+
+-- Only admins and managers can modify products
+CREATE POLICY "Admins and managers can insert products" ON public.products
+    FOR INSERT WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.user_profiles
+            WHERE id = auth.uid() AND role IN ('admin', 'manager')
+        )
+    );
+
+CREATE POLICY "Admins and managers can update products" ON public.products
+    FOR UPDATE USING (
+        EXISTS (
+            SELECT 1 FROM public.user_profiles
+            WHERE id = auth.uid() AND role IN ('admin', 'manager')
+        )
+    );
+
+CREATE POLICY "Admins and managers can delete products" ON public.products
+    FOR DELETE USING (
+        EXISTS (
+            SELECT 1 FROM public.user_profiles
+            WHERE id = auth.uid() AND role IN ('admin', 'manager')
+        )
+    );
+
+-- Insert initial static data into products table (so the storefront doesn't break)
+INSERT INTO public.products (name, description, price, image_url, aos_delay)
+VALUES
+  ('Espresso', 'Bold, concentrated flavor with a smooth crema finish.', 'Rp 55.000', '/coffee2.png', '100'),
+  ('Americano', 'Clean and balanced taste with a lighter, longer sip.', 'Rp 65.000', '/coffee-white.png', '300'),
+  ('Cappuccino', 'Velvety milk foam layered over rich, aromatic espresso.', 'Rp 75.000', '/coffee2.png', '500')
+ON CONFLICT DO NOTHING;
