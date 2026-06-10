@@ -1,0 +1,42 @@
+/* Google Fonts – used in tailwind.config (e.g. font-cursive, font-cursive2) */
+@import url("https://fonts.googleapis.com/css2?family=Dancing+Script:wght@700&family=Pacifico&family=Sriracha&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Custom keyframe: slow 360° rotation. Used by .spin on hero/banner images */
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+.spin {
+  animation: spin 40s linear infinite;
+}
+
+/* Smooth scroll when navigating to in-page anchors (e.g. #services, #about) */
+html {
+  scroll-behavior: smooth;
+}
+
+/* Custom Premium Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #fdfbfb;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #8c6b5d;
+  border-radius: 10px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #5a3411;
+}

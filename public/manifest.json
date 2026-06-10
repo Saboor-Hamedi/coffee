@@ -1,0 +1,21 @@
+{
+  "name": "Coffee Cafe",
+  "short_name": "Coffee Cafe",
+  "description": "Best coffee shop experience – freshly brewed coffee, cozy ambiance.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#270c03",
+  "theme_color": "#270c03",
+  "icons": [
+    {
+      "src": "/coffee_logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "48x48",
+      "type": "image/x-icon"
+    }
+  ]
+}
