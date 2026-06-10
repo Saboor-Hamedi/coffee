@@ -90,6 +90,7 @@ export const metadata: Metadata = {
   },
 };
 
+import NextTopLoader from 'nextjs-toploader';
 import { NavbarWrapper } from "@/components/Navbar/NavbarWrapper";
 import { CartProvider } from "@/context/CartContext";
 
@@ -113,6 +114,7 @@ export default function RootLayout({
         className="bg-white dark:bg-gray-900 dark:text-white duration-200 overflow-x-hidden antialiased"
         suppressHydrationWarning
       >
+        <NextTopLoader color="#5a3f31" height={3} showSpinner={false} />
         <CartProvider>
           <NavbarWrapper />
           {children}

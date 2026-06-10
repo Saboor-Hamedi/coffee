@@ -8,12 +8,15 @@ import { Hero } from "@/components/Hero/Hero";
 import { Categories } from "@/components/Categories/Categories";
 import { MenuSection } from "@/components/MenuSection/MenuSection";
 import { PromoBanner } from "@/components/PromoBanner/PromoBanner";
+import { Services } from "@/components/Services/Services";
+import { AppStore } from "@/components/AppStore/AppStore";
 import { Newsletter } from "@/components/Newsletter/Newsletter";
 import { Contact } from "@/components/Contact/Contact";
 import { Footer } from "@/components/Footer/Footer";
 import { ASSETS } from "@/lib/constants";
 import { BackToTop } from "@/components/BackToTop/BackToTop";
 import { Gallery } from "@/components/Gallery/Gallery";
+import { LatestPosts } from "@/components/LatestPosts/LatestPosts";
 
 export default function HomePage() {
   useEffect(() => {
@@ -35,6 +38,11 @@ export default function HomePage() {
       </div>
       <div id="about">
         <PromoBanner />
+        <Services />
+      </div>
+      <LatestPosts />
+      <div id="contact">
+        <AppStore />
       </div>
       <div id="gallery" className="bg-[#f3eef0]">
         <Gallery />

@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, memo } from "react";
 import { supabase } from "@/lib/supabase";
 import { FaPlus, FaEdit, FaTrash, FaCoffee, FaImage } from "react-icons/fa";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
+import { z } from "zod";
 
 interface Product {
   id: string;
@@ -13,10 +14,20 @@ interface Product {
   price: string;
   image_url: string;
   aos_delay: string;
-  is_available: boolean;
 }
 
-export function ProductsContent() {
+const productSchema = z.object({
+  name: z.string().min(3, "Name must be at least 3 characters").max(50, "Name is too long"),
+  description: z.string().min(10, "Description must be at least 10 characters").max(150, "Description cannot exceed 150 characters"),
+  price: z.string().min(2, "Price is required"),
+  image_url: z.string().url("Must be a valid image URL or uploaded file").or(z.literal("")),
+  aos_delay: z.string(),
+  is_available: z.boolean(),
+});
+
+type ProductFormData = z.infer<typeof productSchema>;
+
+export const ProductsContent = memo(function ProductsContent() {
   const [products, setProducts] = useState<Product[]>([]);
   const [role, setRole] = useState("Loading...");
   const [loading, setLoading] = useState(true);
@@ -27,7 +38,7 @@ export function ProductsContent() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   
   // Form State
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<ProductFormData>({
     name: "",
     description: "",
     price: "",
@@ -35,6 +46,7 @@ export function ProductsContent() {
     aos_delay: "100",
     is_available: true
   });
+  const [errors, setErrors] = useState<Partial<Record<keyof ProductFormData, string>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const fetchProducts = useCallback(async () => {
@@ -78,6 +90,7 @@ export function ProductsContent() {
       aos_delay: "100",
       is_available: true
     });
+    setErrors({});
     setIsModalOpen(true);
   };
 
@@ -91,6 +104,7 @@ export function ProductsContent() {
       aos_delay: product.aos_delay || "100",
       is_available: product.is_available
     });
+    setErrors({});
     setIsModalOpen(true);
   };
 
@@ -103,6 +117,21 @@ export function ProductsContent() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    const validationResult = productSchema.safeParse(formData);
+    if (!validationResult.success) {
+      const formattedErrors: Partial<Record<keyof ProductFormData, string>> = {};
+      validationResult.error.issues.forEach((issue) => {
+        const key = issue.path[0] as keyof ProductFormData;
+        if (key) {
+          formattedErrors[key] = issue.message;
+        }
+      });
+      setErrors(formattedErrors);
+      return;
+    }
+
+    setErrors({});
     setIsSubmitting(true);
 
     if (editingProduct) {
@@ -234,7 +263,7 @@ export function ProductsContent() {
       {/* Product Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
             <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb] shrink-0">
               <h3 className="text-lg font-bold text-[#3d261d]">
                 {editingProduct ? "Edit Product" : "Add New Product"}
@@ -247,21 +276,24 @@ export function ProductsContent() {
               </button>
             </div>
             
-            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 flex flex-col">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
                 
-                {/* Left Column: Details */}
-                <div className="space-y-4">
+                {/* Left/Main Column: Text Details */}
+                <div className="lg:col-span-2 space-y-4">
                   <div>
                     <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Product Name</label>
                     <input 
-                      required
                       type="text" 
                       value={formData.name}
-                      onChange={(e) => setFormData({...formData, name: e.target.value})}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                      onChange={(e) => {
+                        setFormData({...formData, name: e.target.value});
+                        if (errors.name) setErrors({...errors, name: undefined});
+                      }}
+                      className={`w-full px-3 py-2 bg-gray-50 border ${errors.name ? "border-red-500" : "border-gray-200"} rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all`}
                       placeholder="e.g. Caramel Macchiato"
                     />
+                    {errors.name && <p className="text-red-500 text-xs mt-1">{errors.name}</p>}
                   </div>
 
                   <div>
@@ -273,13 +305,16 @@ export function ProductsContent() {
                     </div>
                     <textarea 
                       id="desc"
-                      required
                       maxLength={150}
                       value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all resize-none h-24"
+                      onChange={(e) => {
+                        setFormData({ ...formData, description: e.target.value });
+                        if (errors.description) setErrors({...errors, description: undefined});
+                      }}
+                      className={`w-full px-3 py-2 bg-gray-50 border ${errors.description ? "border-red-500" : "border-gray-200"} rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all resize-none h-24`}
                       placeholder="Describe the coffee..."
                     />
+                    {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description}</p>}
                   </div>
 
                   <div className="grid grid-cols-2 gap-4">
@@ -290,14 +325,17 @@ export function ProductsContent() {
                           Rp
                         </span>
                         <input 
-                          required
                           type="text" 
                           value={(formData.price || "").replace(/^Rp\s*/i, '')}
-                          onChange={(e) => setFormData({...formData, price: `Rp ${e.target.value}`})}
-                          className="w-full pl-9 pr-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                          onChange={(e) => {
+                            setFormData({...formData, price: `Rp ${e.target.value}`});
+                            if (errors.price) setErrors({...errors, price: undefined});
+                          }}
+                          className={`w-full pl-9 pr-3 py-2 bg-gray-50 border ${errors.price ? "border-red-500" : "border-gray-200"} rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all`}
                           placeholder="55.000"
                         />
                       </div>
+                      {errors.price && <p className="text-red-500 text-xs mt-1">{errors.price}</p>}
                     </div>
                     
                     <div>
@@ -315,7 +353,7 @@ export function ProductsContent() {
                 </div>
 
                 {/* Right Column: Image */}
-                <div className="flex flex-col h-full">
+                <div className="flex flex-col h-full lg:border-l lg:border-gray-100 lg:pl-8 mt-6 lg:mt-0">
                   <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <FaImage /> Image Options
                   </label>
@@ -324,10 +362,14 @@ export function ProductsContent() {
                   <input 
                     type="text" 
                     value={formData.image_url}
-                    onChange={(e) => setFormData({...formData, image_url: e.target.value})}
-                    className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all text-[#3d261d] mb-3"
+                    onChange={(e) => {
+                      setFormData({...formData, image_url: e.target.value});
+                      if (errors.image_url) setErrors({...errors, image_url: undefined});
+                    }}
+                    className={`w-full px-3 py-2 bg-gray-50 border ${errors.image_url ? "border-red-500" : "border-gray-200"} rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all text-[#3d261d] mb-3`}
                     placeholder="Paste Image URL or path (e.g. /coffee2.png)"
                   />
+                  {errors.image_url && <p className="text-red-500 text-xs mt-1 mb-3">{errors.image_url}</p>}
 
                   {/* Custom File Upload Button */}
                   <div className="relative group">
@@ -341,6 +383,7 @@ export function ProductsContent() {
                         // Show temporary local preview instantly
                         const tempUrl = URL.createObjectURL(file);
                         setFormData({...formData, image_url: tempUrl});
+                        if (errors.image_url) setErrors({...errors, image_url: undefined});
                         
                         // Upload to Supabase Storage
                         const fileExt = file.name.split('.').pop();
@@ -357,13 +400,13 @@ export function ProductsContent() {
                       }}
                       className="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10"
                     />
-                    <div className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium flex items-center justify-center gap-2 group-hover:bg-gray-100 transition-colors text-gray-600">
-                      Upload File...
+                    <div className="w-full px-3 py-2 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium flex items-center justify-center gap-2 group-hover:bg-[#5a3f31] group-hover:text-white transition-colors text-[#5a3f31]">
+                      Upload File
                     </div>
                   </div>
                   
                   {/* Live Image Preview Container */}
-                  <div className="mt-4 flex-1 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center bg-gray-50/50 p-4 relative overflow-hidden min-h-[160px]">
+                  <div className="mt-4 flex-1 border-2 border-dashed border-gray-200 rounded-2xl flex items-center justify-center bg-gray-50/50 p-4 relative overflow-hidden min-h-[160px] max-h-[250px]">
                     {formData.image_url ? (
                       <img 
                         src={formData.image_url} 
@@ -385,7 +428,7 @@ export function ProductsContent() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-6 mt-6 border-t border-gray-100 flex justify-end gap-3">
+              <div className="pt-6 mt-6 border-t border-gray-100 flex justify-end gap-3 mt-auto">
                 <button 
                   type="button"
                   onClick={() => setIsModalOpen(false)}
@@ -396,9 +439,14 @@ export function ProductsContent() {
                 <button 
                   type="submit"
                   disabled={isSubmitting || (formData.description || "").length > 150}
-                  className="px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50"
+                  className="px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
                 >
-                  {isSubmitting ? "Saving..." : "Save Product"}
+                  {isSubmitting ? (
+                    <>
+                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      Saving...
+                    </>
+                  ) : "Save Product"}
                 </button>
               </div>
             </form>
@@ -407,4 +455,4 @@ export function ProductsContent() {
       )}
     </div>
   );
-}
+});

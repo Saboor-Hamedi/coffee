@@ -15,7 +15,7 @@ export function Navbar() {
     { name: "Home", href: "/#home", section: "home" },
     { name: "Menu", href: "/#menu", section: "menu" },
     { name: "About", href: "/#about", section: "about" },
-    { name: "Gallery", href: "/#gallery", section: "gallery" },
+    { name: "Blog", href: "/#blog", section: "blog" },
     { name: "Contact", href: "/#contact", section: "contact" },
   ];
 

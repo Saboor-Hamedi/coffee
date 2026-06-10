@@ -36,7 +36,7 @@ export function Services() {
     fetchProducts();
     
     const channel = supabase
-      .channel('public:products')
+      .channel('services-products')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
         fetchProducts();
       })

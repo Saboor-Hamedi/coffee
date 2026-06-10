@@ -190,3 +190,65 @@ WITH CHECK (
     bucket_id = 'products' 
     AND auth.role() = 'authenticated'
 );
+
+-- =======================================================
+-- 7. BLOGS TABLE (CMS)
+-- =======================================================
+CREATE TABLE IF NOT EXISTS public.blogs (
+    id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    excerpt TEXT NOT NULL,
+    content TEXT NOT NULL,
+    image_url TEXT NOT NULL,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- Enable RLS
+ALTER TABLE public.blogs ENABLE ROW LEVEL SECURITY;
+
+-- Blog Policies
+-- Anyone can view blogs
+CREATE POLICY "Blogs are viewable by everyone" ON public.blogs
+    FOR SELECT USING (true);
+
+-- Only admins and managers can modify blogs
+CREATE POLICY "Admins and managers can insert blogs" ON public.blogs
+    FOR INSERT WITH CHECK (
+        EXISTS (
+            SELECT 1 FROM public.user_profiles
+            WHERE id = auth.uid() AND role IN ('admin', 'manager')
+        )
+    );
+
+CREATE POLICY "Admins and managers can update blogs" ON public.blogs
+    FOR UPDATE USING (
+        EXISTS (
+            SELECT 1 FROM public.user_profiles
+            WHERE id = auth.uid() AND role IN ('admin', 'manager')
+        )
+    );
+
+CREATE POLICY "Admins and managers can delete blogs" ON public.blogs
+    FOR DELETE USING (
+        EXISTS (
+            SELECT 1 FROM public.user_profiles
+            WHERE id = auth.uid() AND role IN ('admin', 'manager')
+        )
+    );
+
+-- Create a public bucket for blog images
+INSERT INTO storage.buckets (id, name, public) 
+VALUES ('blogs', 'blogs', true)
+ON CONFLICT DO NOTHING;
+
+-- Allow public access to view the blog images
+CREATE POLICY "Public Access Blogs" 
+ON storage.objects FOR SELECT 
+USING (bucket_id = 'blogs');
+
+-- Allow authenticated users to upload blog images
+CREATE POLICY "Auth Insert Blogs" 
+ON storage.objects FOR INSERT 
+WITH CHECK (
+    bucket_id = 'blogs' 
+    AND auth.role() = 'authenticated'
+);

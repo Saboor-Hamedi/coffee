@@ -39,7 +39,7 @@ export function MenuSection() {
     fetchProducts();
 
     const channel = supabase
-      .channel('public:products')
+      .channel('menu-products')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
         fetchProducts();
       })
