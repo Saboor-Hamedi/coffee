@@ -80,26 +80,18 @@ export default function AdminDashboard() {
   }, [page, statusFilter, sortBy, searchQuery]);
 
   useEffect(() => {
-    async function checkAuth() {
+    async function fetchRole() {
       const { data: { session } } = await supabase.auth.getSession();
-      
-      if (!session?.user) {
-        router.push("/login");
-        return;
-      }
+      if (!session?.user) return;
 
       const { data: profile } = await supabase.from('user_profiles').select('role').eq('id', session.user.id).single();
-      
-      if (!profile || (profile.role !== 'admin' && profile.role !== 'manager')) {
-        router.push("/");
-        return;
+      if (profile) {
+        setRole(profile.role.charAt(0).toUpperCase() + profile.role.slice(1));
       }
-
-      setRole(profile.role.charAt(0).toUpperCase() + profile.role.slice(1));
     }
     
-    checkAuth();
-  }, [router]);
+    fetchRole();
+  }, []);
 
   useEffect(() => {
     fetchOrders();
