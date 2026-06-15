@@ -4,6 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SiCoffeescript } from "react-icons/si";
 import { FaInbox, FaCog, FaChartBar, FaUsers, FaTimes, FaMugHot, FaEnvelope } from "react-icons/fa";
+import { useEffect, useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -12,16 +14,34 @@ interface SidebarProps {
 
 export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const pathname = usePathname();
+  const [userRole, setUserRole] = useState<string | null>(null);
 
-  const links = [
-    { name: "Orders", href: "/admin/dashboard", icon: FaInbox },
-    { name: "Products", href: "/admin/products", icon: SiCoffeescript },
-    { name: "Blog Posts", href: "/admin/blog", icon: FaMugHot },
-    { name: "Analytics", href: "/admin/analytics", icon: FaChartBar },
-    { name: "Customers", href: "/admin/customers", icon: FaUsers },
-    { name: "Contacts", href: "/admin/contacts", icon: FaEnvelope },
-    { name: "Settings", href: "/admin/settings", icon: FaCog },
+  useEffect(() => {
+    const fetchRole = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (user) {
+        const { data } = await supabase
+          .from("user_profiles")
+          .select("role")
+          .eq("id", user.id)
+          .single();
+        if (data) setUserRole(data.role);
+      }
+    };
+    fetchRole();
+  }, []);
+
+  const allLinks = [
+    { name: "Orders", href: "/dashboard", icon: FaInbox, roles: ['admin', 'manager', 'customer'] },
+    { name: "Products", href: "/dashboard/products", icon: SiCoffeescript, roles: ['admin', 'manager'] },
+    { name: "Blog Posts", href: "/dashboard/blog", icon: FaMugHot, roles: ['admin', 'manager'] },
+    { name: "Analytics", href: "/dashboard/analytics", icon: FaChartBar, roles: ['admin', 'manager'] },
+    { name: "Customers", href: "/dashboard/customers", icon: FaUsers, roles: ['admin', 'manager'] },
+    { name: "Contacts", href: "/dashboard/contacts", icon: FaEnvelope, roles: ['admin', 'manager'] },
+    { name: "Settings", href: "/dashboard/settings", icon: FaCog, roles: ['admin', 'manager', 'customer'] },
   ];
+
+  const links = allLinks.filter(link => !userRole || link.roles.includes(userRole));
 
   return (
     <>

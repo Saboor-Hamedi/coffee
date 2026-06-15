@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
-import { FaUser, FaLock, FaCamera, FaEnvelope, FaSave } from "react-icons/fa";
+import { FaUser, FaLock, FaCamera, FaEnvelope, FaSave, FaStore, FaWhatsapp } from "react-icons/fa";
 
 interface UserProfile {
   id: string;
@@ -21,7 +21,7 @@ export function SettingsContent() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"profile" | "security">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "security" | "store">("profile");
   
   // Profile Form State
   const [firstName, setFirstName] = useState("");
@@ -34,6 +34,11 @@ export function SettingsContent() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [passwordMessage, setPasswordMessage] = useState({ text: "", type: "" });
+
+  // Store Settings State
+  const [whatsappNumber, setWhatsappNumber] = useState("");
+  const [savingStore, setSavingStore] = useState(false);
+  const [storeMessage, setStoreMessage] = useState({ text: "", type: "" });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -66,6 +71,17 @@ export function SettingsContent() {
         setLastName(lName);
         setAvatarUrl(data.avatar_url || "");
       }
+      
+      const { data: storeData } = await supabase
+        .from("store_settings")
+        .select("*")
+        .eq("id", 1)
+        .single();
+        
+      if (storeData) {
+        setWhatsappNumber(storeData.whatsapp_number || "");
+      }
+      
       setLoading(false);
     }
     loadData();
@@ -158,6 +174,24 @@ export function SettingsContent() {
     setSavingPassword(false);
   };
 
+  const handleStoreSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingStore(true);
+    setStoreMessage({ text: "", type: "" });
+
+    const { error } = await supabase
+      .from("store_settings")
+      .upsert({ id: 1, whatsapp_number: whatsappNumber });
+
+    if (error) {
+      setStoreMessage({ text: "Failed to update store settings: " + error.message, type: "error" });
+    } else {
+      setStoreMessage({ text: "Store settings updated successfully!", type: "success" });
+      setTimeout(() => setStoreMessage({ text: "", type: "" }), 3000);
+    }
+    setSavingStore(false);
+  };
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !profile) return;
@@ -223,6 +257,16 @@ export function SettingsContent() {
               >
                 <FaLock /> Security
               </button>
+              {(userRole === 'Admin' || userRole === 'Manager') && (
+                <button
+                  onClick={() => setActiveTab("store")}
+                  className={`flex-shrink-0 px-4 py-2 text-sm font-bold rounded-lg flex items-center gap-2 transition-colors ${
+                    activeTab === "store" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
+                  }`}
+                >
+                  <FaStore /> Store Settings
+                </button>
+              )}
             </div>
 
             <div className="bg-white rounded-2xl shadow-sm border border-black/5 p-4 sm:p-6 md:p-8">
@@ -376,6 +420,46 @@ export function SettingsContent() {
                       className="w-full sm:w-auto px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm shadow-[#5a3f31]/20"
                     >
                       {savingPassword ? "Updating..." : "Update Password"}
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {activeTab === "store" && (userRole === 'Admin' || userRole === 'Manager') && (
+                <form onSubmit={handleStoreSubmit} className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#3d261d] mb-4">Store Configurations</h3>
+                    <div className="space-y-4 max-w-md">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#8c6b5d] uppercase tracking-wider flex items-center gap-1.5">
+                          <FaWhatsapp className="text-[#25D366]" /> WhatsApp Number
+                        </label>
+                        <input
+                          type="text"
+                          value={whatsappNumber}
+                          onChange={(e) => setWhatsappNumber(e.target.value)}
+                          className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                          placeholder="e.g. 62895365910015"
+                          required
+                        />
+                        <p className="text-xs text-gray-500">Include country code without '+' (e.g., 62 for Indonesia).</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  {storeMessage.text && (
+                    <div className={`max-w-md p-3 rounded-lg text-sm font-medium ${storeMessage.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                      {storeMessage.text}
+                    </div>
+                  )}
+
+                  <div className="flex justify-start pt-2">
+                    <button
+                      type="submit"
+                      disabled={savingStore}
+                      className="w-full sm:w-auto px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm shadow-[#5a3f31]/20"
+                    >
+                      {savingStore ? "Saving..." : <><FaSave /> Save Settings</>}
                     </button>
                   </div>
                 </form>

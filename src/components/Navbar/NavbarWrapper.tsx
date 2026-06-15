@@ -7,7 +7,7 @@ export function NavbarWrapper() {
   const pathname = usePathname();
 
   // Do not render the global Navbar on admin routes
-  if (pathname.startsWith("/admin")) {
+  if (pathname.startsWith("/dashboard")) {
     return null;
   }
 

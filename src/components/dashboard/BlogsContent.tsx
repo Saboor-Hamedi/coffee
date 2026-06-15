@@ -71,7 +71,7 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
       if (blogToEdit && !isModalOpen) {
         openEditModal(blogToEdit);
         // Clean up URL so it doesn't reopen if they close it
-        router.replace("/admin/blog");
+        router.replace("/dashboard/blog");
       }
     }
   }, [searchParams, blogs, router]);

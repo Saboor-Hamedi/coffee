@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import Image from "next/image";
@@ -43,6 +43,26 @@ export default function Checkout() {
   const [errors, setErrors] = useState<Partial<Record<keyof CheckoutFormData, string>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
+  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("Bank Transfer");
+
+  // Calculate Allowed Methods
+  const allowedMethods = useMemo(() => {
+    if (cartItems.length === 0) return { COD: true, Couriers: ["JNE", "Lion Parcel", "SiCepat"] };
+    
+    const allowCOD = cartItems.every(item => !item.shipping_methods || item.shipping_methods.includes("COD"));
+    
+    return {
+      COD: allowCOD,
+      Couriers: ["JNE", "Lion Parcel", "SiCepat"] // We can expand courier intersection logic here later
+    };
+  }, [cartItems]);
+
+  // Effect to automatically change payment method if COD becomes disabled
+  useEffect(() => {
+    if (!allowedMethods.COD && selectedPaymentMethod === "COD") {
+      setSelectedPaymentMethod("Bank Transfer");
+    }
+  }, [allowedMethods, selectedPaymentMethod]);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -69,6 +89,11 @@ export default function Checkout() {
       alert("Your cart is empty!");
       return;
     }
+    
+    if (selectedPaymentMethod === "COD" && !allowedMethods.COD) {
+      alert("One or more items in your cart do not support Cash on Delivery. Please choose another payment method.");
+      return;
+    }
 
     const validationResult = checkoutSchema.safeParse(formData);
     if (!validationResult.success) {
@@ -87,10 +112,6 @@ export default function Checkout() {
 
     const fullAddress = `${formData.address}, ${formData.city}, ${formData.province}, ${formData.postalCode}, ${formData.country}`;
     const orderId = crypto.randomUUID();
-
-    const formElement = e.currentTarget as HTMLFormElement;
-    const paymentMethodInput = formElement.elements.namedItem("payment_method") as RadioNodeList;
-    const selectedPaymentMethod = paymentMethodInput.value || "Bank Transfer";
 
     const { error } = await supabase
       .from("orders")
@@ -212,17 +233,38 @@ export default function Checkout() {
 
               <div className="mt-8 border-t border-gray-200 pt-6">
                 <h2 className="text-sm font-semibold text-gray-900 mb-3">Payment Method</h2>
+                
+                {!allowedMethods.COD && (
+                  <div className="mb-4 p-3 bg-amber-50 text-amber-800 text-xs rounded-md border border-amber-200">
+                    <strong>Note:</strong> Cash on Delivery (COD) is disabled because one or more items in your cart require direct bank transfer or credit card payment.
+                  </div>
+                )}
+
                 <div className="space-y-3">
-                  <label className="flex items-center justify-between p-3 border border-[#5a3f31] bg-[#5a3f31]/5 rounded-md cursor-pointer transition-colors">
+                  <label className={`flex items-center justify-between p-3 border rounded-md cursor-pointer transition-colors ${selectedPaymentMethod === 'Bank Transfer' ? 'border-[#5a3f31] bg-[#5a3f31]/5' : 'border-gray-200 hover:bg-gray-50'}`}>
                     <div className="flex items-center gap-3">
-                      <input type="radio" name="payment_method" value="Bank Transfer" defaultChecked className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" />
+                      <input 
+                        type="radio" 
+                        name="payment_method" 
+                        value="Bank Transfer" 
+                        checked={selectedPaymentMethod === "Bank Transfer"}
+                        onChange={() => setSelectedPaymentMethod("Bank Transfer")}
+                        className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" 
+                      />
                       <span className="text-sm font-medium text-gray-900">Bank Transfer (Virtual Account)</span>
                     </div>
                   </label>
                   
-                  <label className="flex items-center justify-between p-3 border border-gray-200 rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
+                  <label className={`flex items-center justify-between p-3 border rounded-md cursor-pointer transition-colors ${selectedPaymentMethod === 'Credit Card' ? 'border-[#5a3f31] bg-[#5a3f31]/5' : 'border-gray-200 hover:bg-gray-50'}`}>
                     <div className="flex items-center gap-3">
-                      <input type="radio" name="payment_method" value="Credit Card" className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" />
+                      <input 
+                        type="radio" 
+                        name="payment_method" 
+                        value="Credit Card" 
+                        checked={selectedPaymentMethod === "Credit Card"}
+                        onChange={() => setSelectedPaymentMethod("Credit Card")}
+                        className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" 
+                      />
                       <span className="text-sm font-medium text-gray-900">Credit Card (Stripe)</span>
                     </div>
                     <div className="flex gap-1">
@@ -231,9 +273,17 @@ export default function Checkout() {
                     </div>
                   </label>
 
-                  <label className="flex items-center justify-between p-3 border border-gray-200 rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
+                  <label className={`flex items-center justify-between p-3 border rounded-md transition-colors ${!allowedMethods.COD ? 'opacity-50 cursor-not-allowed bg-gray-50 border-gray-200' : selectedPaymentMethod === 'COD' ? 'border-[#5a3f31] bg-[#5a3f31]/5 cursor-pointer' : 'border-gray-200 hover:bg-gray-50 cursor-pointer'}`}>
                     <div className="flex items-center gap-3">
-                      <input type="radio" name="payment_method" value="COD" className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" />
+                      <input 
+                        type="radio" 
+                        name="payment_method" 
+                        value="COD" 
+                        disabled={!allowedMethods.COD}
+                        checked={selectedPaymentMethod === "COD"}
+                        onChange={() => setSelectedPaymentMethod("COD")}
+                        className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300 disabled:opacity-50" 
+                      />
                       <span className="text-sm font-medium text-gray-900">Cash on Delivery (COD)</span>
                     </div>
                   </label>

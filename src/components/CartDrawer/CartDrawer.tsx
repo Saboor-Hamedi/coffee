@@ -5,6 +5,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { useCart } from "@/context/CartContext";
 import { SiWhatsapp } from "react-icons/si";
+import { supabase } from "@/lib/supabase";
+import { useEffect, useState } from "react";
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -13,9 +15,23 @@ interface CartDrawerProps {
 
 export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
   const { cartItems, cartTotal, removeFromCart, updateQuantity } = useCart();
+  const [whatsappNumber, setWhatsappNumber] = useState("62895365910015"); // Fallback
 
-  // WhatsApp configuration
-  const WHATSAPP_NUMBER = "62895365910015"; 
+  useEffect(() => {
+    if (isOpen) {
+      const fetchStoreSettings = async () => {
+        const { data } = await supabase
+          .from("store_settings")
+          .select("whatsapp_number")
+          .eq("id", 1)
+          .single();
+        if (data && data.whatsapp_number) {
+          setWhatsappNumber(data.whatsapp_number);
+        }
+      };
+      fetchStoreSettings();
+    }
+  }, [isOpen]);
   
   const generateWhatsAppLink = () => {
     let message = "Hello! I would like to order:\n\n";
@@ -23,7 +39,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
       message += `- ${item.quantity}x ${item.name} (${item.price})\n`;
     });
     message += `\n*Total: Rp ${cartTotal.toLocaleString('id-ID')}*\n\nPlease confirm my order.`;
-    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
+    return `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message)}`;
   };
 
   return (

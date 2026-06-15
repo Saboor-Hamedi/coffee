@@ -6,6 +6,7 @@ import { FaSearch, FaBoxOpen, FaDollarSign } from "react-icons/fa";
 import { Pagination } from "@/components/dashboard/Pagination";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 interface SupabaseOrder {
   id: string;
@@ -29,6 +30,10 @@ export function DashboardContent() {
   
   // UI State
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [confirmModalState, setConfirmModalState] = useState<{
+    isOpen: boolean;
+    orderId: string | null;
+  }>({ isOpen: false, orderId: null });
 
   // Pagination & Filters State
   const [page, setPage] = useState(1);
@@ -123,8 +128,6 @@ export function DashboardContent() {
   }, [fetchOrders]);
 
   const handleApprovePayment = async (orderId: string) => {
-    if (!confirm("Are you sure you want to mark this order as Paid?")) return;
-    
     const { error } = await supabase
       .from('orders')
       .update({ payment_status: 'Paid' })
@@ -188,7 +191,9 @@ export function DashboardContent() {
                   <FaDollarSign size={20} className="lg:text-[24px]" />
                 </div>
                 <div>
-                  <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">Paid Revenue</p>
+                  <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">
+                    {role === 'Customer' ? 'Total Spent' : 'Paid Revenue'}
+                  </p>
                   <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">
                     Rp {revenue.toLocaleString('id-ID')}
                   </h3>
@@ -249,9 +254,9 @@ export function DashboardContent() {
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Customer</th>
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider hidden md:table-cell">Shipping</th>
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Items</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap text-right sm:text-left">Total</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right sm:text-left">Total</th>
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right">Status</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-center">Action</th>
+                      {role !== 'Customer' && <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-center">Action</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-black/5">
@@ -309,16 +314,18 @@ export function DashboardContent() {
                                order.payment_status}
                             </span>
                           </td>
-                          <td className="px-5 py-4 lg:px-6 text-center">
-                            {order.payment_status !== 'Paid' && (
-                              <button 
-                                onClick={() => handleApprovePayment(order.id)}
-                                className="inline-flex items-center justify-center bg-green-50 text-green-600 hover:bg-green-100 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors border border-green-200"
-                              >
-                                Approve
-                              </button>
-                            )}
-                          </td>
+                          {role !== 'Customer' && (
+                            <td className="px-5 py-4 lg:px-6 text-center">
+                              {order.payment_status !== 'Paid' && (
+                                <button 
+                                  onClick={() => setConfirmModalState({ isOpen: true, orderId: order.id })}
+                                  className="inline-flex items-center justify-center bg-green-50 text-green-600 hover:bg-green-100 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors border border-green-200"
+                                >
+                                  Approve
+                                </button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       ))
                     )}
@@ -336,6 +343,20 @@ export function DashboardContent() {
           </div>
         </main>
       </div>
+
+      <ConfirmModal 
+        isOpen={confirmModalState.isOpen}
+        title="Approve Order"
+        message="Are you sure you want to mark this order as Paid? This action cannot be undone."
+        confirmText="Yes, Approve"
+        cancelText="Cancel"
+        onConfirm={() => {
+          if (confirmModalState.orderId) {
+            handleApprovePayment(confirmModalState.orderId);
+          }
+        }}
+        onCancel={() => setConfirmModalState({ isOpen: false, orderId: null })}
+      />
     </div>
   );
 }

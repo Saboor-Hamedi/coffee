@@ -46,11 +46,7 @@ export default function LoginPage() {
       console.log("Profile error (if any):", profileError);
         
       setTimeout(() => {
-        if (profile?.role === 'admin' || profile?.role === 'manager') {
-          router.push("/admin/dashboard");
-        } else {
-          router.push("/");
-        }
+        router.push("/dashboard");
       }, 1000);
     }
   };

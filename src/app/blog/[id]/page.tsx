@@ -108,7 +108,7 @@ export default function BlogPostPage() {
 
             {(role === "admin" || role === "manager") && (
               <Link 
-                href={`/admin/blog?edit=${id}`}
+                href={`/dashboard/blog?edit=${id}`}
                 className="bg-[#5a3f31] hover:bg-[#3d261d] text-white px-5 py-2 rounded-xl font-bold text-sm transition-colors shadow-sm"
               >
                 Edit Post

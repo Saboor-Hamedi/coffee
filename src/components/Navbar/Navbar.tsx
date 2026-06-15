@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { FaSearch, FaShoppingCart, FaBars, FaTimes } from "react-icons/fa";
 import { SiCoffeescript } from "react-icons/si";
 import { usePathname, useRouter } from "next/navigation";
@@ -19,6 +19,8 @@ export function Navbar() {
   ];
 
   const [activeSection, setActiveSection] = useState("home");
+  const isClickScrolling = useRef(false);
+  const clickScrollTimeout = useRef<NodeJS.Timeout | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const { isCartOpen, setIsCartOpen, cartCount } = useCart();
   const [user, setUser] = useState<any>(null);
@@ -62,14 +64,26 @@ export function Navbar() {
       return;
     }
     const handleScroll = () => {
+      if (isClickScrolling.current) return;
+
       const sections = navLinks.map(link => link.section);
+      
+      // Get all elements and their offsetTops
+      const sectionElements = sections
+        .map(section => {
+          const el = document.getElementById(section);
+          return { section, offsetTop: el ? el.offsetTop : 0 };
+        })
+        .filter(item => item.offsetTop > 0 || item.section === 'home') // home might be 0
+        .sort((a, b) => a.offsetTop - b.offsetTop);
+
       let current = "";
-      for (const section of sections) {
-        const element = document.getElementById(section);
-        if (element && window.scrollY >= element.offsetTop - 120) {
-          current = section;
+      for (const item of sectionElements) {
+        if (window.scrollY >= item.offsetTop - 150) {
+          current = item.section;
         }
       }
+
       if (current) {
         setActiveSection(prev => prev !== current ? current : prev);
       } else if (window.scrollY < 100) {
@@ -102,6 +116,13 @@ export function Navbar() {
       });
       setActiveSection(link.section);
       
+      // Prevent scroll event from changing the active section while we are smooth scrolling
+      isClickScrolling.current = true;
+      if (clickScrollTimeout.current) clearTimeout(clickScrollTimeout.current);
+      clickScrollTimeout.current = setTimeout(() => {
+        isClickScrolling.current = false;
+      }, 1000); // 1000ms should be enough to cover the smooth scroll duration
+
       window.history.pushState(null, "", link.href);
     }
   };
@@ -161,11 +182,9 @@ export function Navbar() {
               <div className="w-[84px] h-9"></div>
             ) : user ? (
               <div className="flex items-center gap-3">
-                {(role === "admin" || role === "manager") && (
-                  <Link href="/admin/dashboard" className="text-[14px] font-bold text-[#684120] hover:underline whitespace-nowrap">
+                  <Link href="/dashboard" className="text-[14px] font-bold text-[#684120] hover:underline whitespace-nowrap">
                     Dashboard
                   </Link>
-                )}
                 <button onClick={handleSignOut} className="bg-red-50 text-red-600 px-4 py-1.5 rounded-full text-[13px] font-bold hover:bg-red-100 transition-colors whitespace-nowrap">
                   Sign out
                 </button>
@@ -224,11 +243,9 @@ export function Navbar() {
                   <div className="w-[84px] h-[42px]"></div>
                 ) : user ? (
                   <div className="flex items-center gap-3">
-                    {(role === "admin" || role === "manager") && (
-                      <Link href="/admin/dashboard" onClick={() => setMobileMenuOpen(false)} className="text-[14px] font-bold text-[#684120]">
+                      <Link href="/dashboard" onClick={() => setMobileMenuOpen(false)} className="text-[14px] font-bold text-[#684120]">
                         Dashboard
                       </Link>
-                    )}
                     <button onClick={() => { handleSignOut(); setMobileMenuOpen(false); }} className="bg-red-50 text-red-600 px-5 py-2 rounded-full text-[14px] font-bold hover:bg-red-100 transition-colors">
                       Sign out
                     </button>

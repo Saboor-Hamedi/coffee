@@ -35,8 +35,8 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // If we are accessing an admin route, verify the role
-  if (request.nextUrl.pathname.startsWith("/admin")) {
+  // If we are accessing a dashboard route
+  if (request.nextUrl.pathname.startsWith("/dashboard")) {
     if (!user) {
       // User is not logged in, redirect to login page
       const url = request.nextUrl.clone();
@@ -44,18 +44,31 @@ export async function updateSession(request: NextRequest) {
       return NextResponse.redirect(url);
     }
 
-    // User is logged in, check role
-    const { data: profile } = await supabase
-      .from("user_profiles")
-      .select("role")
-      .eq("id", user.id)
-      .single();
+    // Paths that require Admin or Manager roles
+    const adminOnlyPaths = [
+      "/dashboard/products",
+      "/dashboard/blog",
+      "/dashboard/contacts",
+      "/dashboard/customers",
+      "/dashboard/analytics",
+    ];
 
-    if (!profile || (profile.role !== "admin" && profile.role !== "manager")) {
-      // User is logged in but not an admin, redirect to home page
-      const url = request.nextUrl.clone();
-      url.pathname = "/";
-      return NextResponse.redirect(url);
+    const isPathAdminOnly = adminOnlyPaths.some(p => request.nextUrl.pathname.startsWith(p));
+
+    if (isPathAdminOnly) {
+      // User is logged in, check role
+      const { data: profile } = await supabase
+        .from("user_profiles")
+        .select("role")
+        .eq("id", user.id)
+        .single();
+
+      if (!profile || (profile.role !== "admin" && profile.role !== "manager")) {
+        // User is a customer, redirect to their main dashboard
+        const url = request.nextUrl.clone();
+        url.pathname = "/dashboard";
+        return NextResponse.redirect(url);
+      }
     }
   }
 

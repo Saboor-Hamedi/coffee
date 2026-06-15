@@ -74,6 +74,32 @@ CREATE POLICY "Admins and managers can view all orders."
     )
   );
 
+CREATE INDEX IF NOT EXISTS idx_orders_payment_status ON public.orders(payment_status);
+CREATE INDEX IF NOT EXISTS idx_orders_order_status ON public.orders(order_status);
+
+-- Store Settings Table
+CREATE TABLE IF NOT EXISTS public.store_settings (
+  id integer PRIMARY KEY DEFAULT 1,
+  whatsapp_number text NOT NULL DEFAULT '62895365910015',
+  updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL,
+  CONSTRAINT single_row CHECK (id = 1)
+);
+
+-- RLS for store_settings
+ALTER TABLE public.store_settings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Public profiles are viewable by everyone." ON public.store_settings FOR SELECT USING (true);
+CREATE POLICY "Users can update store settings" ON public.store_settings FOR UPDATE USING (
+    EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+);
+CREATE POLICY "Users can insert store settings" ON public.store_settings FOR INSERT WITH CHECK (
+    EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+);
+
+-- Insert default row if not exists
+INSERT INTO public.store_settings (id, whatsapp_number)
+VALUES (1, '62895365910015')
+ON CONFLICT (id) DO NOTHING;
+
 -- Admins and Managers can update orders
 CREATE POLICY "Admins and managers can update orders."
   ON public.orders FOR UPDATE
@@ -143,13 +169,19 @@ CREATE POLICY "Products are viewable by everyone" ON public.products
 
 -- Only authenticated users (admins) can modify products
 CREATE POLICY "Authenticated users can insert products" ON public.products
-    FOR INSERT WITH CHECK (auth.role() = 'authenticated');
+    FOR INSERT WITH CHECK (
+        EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+    );
 
 CREATE POLICY "Authenticated users can update products" ON public.products
-    FOR UPDATE USING (auth.role() = 'authenticated');
+    FOR UPDATE USING (
+        EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+    );
 
 CREATE POLICY "Authenticated users can delete products" ON public.products
-    FOR DELETE USING (auth.role() = 'authenticated');
+    FOR DELETE USING (
+        EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+    );
 
 -- Insert initial static data into products table (so the storefront doesn't break)
 INSERT INTO public.products (name, description, price, image_url, aos_delay)
@@ -266,8 +298,9 @@ WITH CHECK (true);
 -- 4. Policy: Allow LOGGED IN users (Admins) to read the messages in the dashboard
 CREATE POLICY "Allow authenticated read on contact_messages"
 ON public.contact_messages FOR SELECT
-TO authenticated
-USING (true);
+USING (
+    EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+);
 
 
 -- Create a public bucket for avatars

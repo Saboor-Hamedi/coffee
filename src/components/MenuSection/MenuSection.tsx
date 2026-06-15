@@ -14,6 +14,7 @@ export interface MenuItem {
   price: string;
   image_url?: string;
   category?: "coffee" | "dessert";
+  shipping_methods?: string[];
 }
 
 export function MenuSection() {
