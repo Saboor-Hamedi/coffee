@@ -123,7 +123,7 @@ export default function BlogPostPage() {
               <img 
                 src={post.image_url || "/coffee2.png"} 
                 alt="Blog Post Cover" 
-                className="absolute inset-0 w-full h-full object-cover transform group-hover:scale-105 transition-transform duration-700"
+                className="absolute inset-0 w-full h-full object-contain bg-[#fdfbfb] transform group-hover:scale-105 transition-transform duration-700"
               />
             </div>
             
@@ -173,7 +173,7 @@ export default function BlogPostPage() {
                 prose-a:text-[#5a3f31] prose-a:font-semibold hover:prose-a:text-[#8c6b5d] prose-a:transition-colors
                 prose-strong:text-[#3d261d] prose-strong:font-bold
                 prose-blockquote:border-l-4 prose-blockquote:border-[#8c6b5d] prose-blockquote:bg-[#fdfbfb] prose-blockquote:py-2 prose-blockquote:px-6 prose-blockquote:italic prose-blockquote:rounded-r-xl
-                prose-img:rounded-2xl sm:prose-img:rounded-3xl prose-img:shadow-md prose-img:w-full prose-img:object-cover
+                prose-img:rounded-2xl sm:prose-img:rounded-3xl prose-img:shadow-md prose-img:w-full prose-img:object-contain prose-img:bg-[#fdfbfb]
                 prose-ul:list-disc prose-ol:list-decimal prose-li:marker:text-[#8c6b5d]">
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
                   {post.content}

@@ -34,7 +34,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const allLinks = [
     { name: "Orders", href: "/dashboard", icon: FaInbox, roles: ['admin', 'manager', 'customer'] },
     { name: "Products", href: "/dashboard/products", icon: SiCoffeescript, roles: ['admin', 'manager'] },
-    { name: "Blog Posts", href: "/dashboard/blog", icon: FaMugHot, roles: ['admin', 'manager'] },
+    { name: "Blog", href: "/dashboard/blog", icon: FaMugHot, roles: ['admin', 'manager'] },
     { name: "Analytics", href: "/dashboard/analytics", icon: FaChartBar, roles: ['admin', 'manager'] },
     { name: "Customers", href: "/dashboard/customers", icon: FaUsers, roles: ['admin', 'manager'] },
     { name: "Contacts", href: "/dashboard/contacts", icon: FaEnvelope, roles: ['admin', 'manager'] },

@@ -105,8 +105,8 @@ export const LatestPosts = memo(function LatestPosts() {
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10 duration-300"></div>
                 <img 
                   src={post.image_url || "/coffee2.png"} 
-                  alt="Blog post cover"
-                  className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500" 
+                  alt={post.title}
+                  className="w-full h-full object-contain bg-gray-50 transform group-hover:scale-105 transition-transform duration-500" 
                 />
               </div>
               <div className="p-6 flex flex-col flex-1">

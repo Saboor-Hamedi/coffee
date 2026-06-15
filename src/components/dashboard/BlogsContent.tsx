@@ -148,7 +148,7 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
       {/* Header Area */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold text-[#3d261d]">Blog Posts</h2>
+          <h2 className="text-2xl font-bold text-[#3d261d]">Blog</h2>
           <p className="text-[#8c6b5d] text-sm mt-1">Manage your coffee events, news, and articles.</p>
         </div>
         <button 
@@ -194,7 +194,7 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
                     <td className="px-5 py-4 lg:px-6">
                       <div className="w-16 h-12 rounded-lg bg-gray-50 border border-gray-100 flex items-center justify-center overflow-hidden">
                         {blog.image_url ? (
-                          <img src={blog.image_url} alt="Cover" className="w-full h-full object-cover" />
+                          <img src={blog.image_url} alt="Cover" className="w-full h-full object-contain bg-gray-50/50" />
                         ) : (
                           <FaNewspaper className="text-gray-300" size={20} />
                         )}
@@ -350,7 +350,7 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
                       <img 
                         src={formData.image_url} 
                         alt="Live Preview" 
-                        className="w-full h-full object-cover rounded-xl"
+                        className="w-full h-full object-contain bg-gray-50/50 rounded-xl"
                         onError={(e) => {
                           (e.target as HTMLImageElement).src = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 24 24" fill="none" stroke="%23cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect><circle cx="8.5" cy="8.5" r="1.5"></circle><polyline points="21 15 16 10 5 21"></polyline></svg>';
                         }}
