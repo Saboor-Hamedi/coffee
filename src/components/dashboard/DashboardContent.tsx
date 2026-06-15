@@ -3,7 +3,8 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useDashboardContext } from "@/components/dashboard/DashboardProvider";
 import { supabase } from "@/lib/supabase";
-import { FaSearch, FaBoxOpen, FaDollarSign } from "react-icons/fa";
+import { FaSearch, FaBoxOpen, FaDollarSign, FaEye } from "react-icons/fa";
+import Link from "next/link";
 import { Pagination } from "@/components/dashboard/Pagination";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
@@ -28,6 +29,7 @@ export function DashboardContent() {
   const [loading, setLoading] = useState(true);
   const mountedRef = useRef(true);
   const isFetchingRef = useRef(false);
+  const revFetchingRef = useRef(false);
   const hasActionableOrders = role !== 'Customer' && orders.some(o => o.payment_status !== 'Paid');
   
   // UI State
@@ -96,24 +98,32 @@ export function DashboardContent() {
       setTotalOrders(count || 0);
     }
     
-    const { data: revData } = await supabase.from("orders").select("total_amount").eq("payment_status", "Paid");
-    if (revData && mountedRef.current) {
-      const totalRev = revData.reduce((acc, curr) => acc + curr.total_amount, 0);
-      setRevenue(totalRev);
-    }
-    
     if (mountedRef.current) setLoading(false);
     isFetchingRef.current = false;
   }, [page, statusFilter, sortBy, searchQuery]);
 
+  const fetchRevenue = useCallback(async () => {
+    if (revFetchingRef.current) return;
+    revFetchingRef.current = true;
+    const { data: revData, error: revError } = await supabase.from("orders").select("total_amount").eq("payment_status", "Paid");
+    if (revError) {
+      console.error("Revenue fetch error:", revError);
+    } else if (revData && mountedRef.current) {
+      const totalRev = revData.reduce((acc, curr) => acc + Number(curr.total_amount), 0);
+      setRevenue(totalRev);
+    }
+    if (mountedRef.current) revFetchingRef.current = false;
+  }, []);
+
   useEffect(() => {
     mountedRef.current = true;
     fetchOrders();
+    fetchRevenue();
 
     const channel = supabase
       .channel('orders_channel')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
-        fetchOrders();
+        if (mountedRef.current) { fetchOrders(); fetchRevenue(); }
       })
       .subscribe();
 
@@ -131,6 +141,7 @@ export function DashboardContent() {
 
     if (!error) {
       fetchOrders();
+      fetchRevenue();
     } else {
       alert("Failed to update order status.");
     }
@@ -233,7 +244,7 @@ export function DashboardContent() {
                       <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Order ID</th>
                       <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Customer</th>
                       <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider hidden md:table-cell">Shipping</th>
-                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap hidden max-w-[100px]">Items</th>
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap max-w-[120px]">Items</th>
                       <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right sm:text-left">Total</th>
                       <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right">Status</th>
                       {hasActionableOrders && <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-center">Action</th>}
@@ -259,8 +270,13 @@ export function DashboardContent() {
                       orders.map((order) => (
                         <tr key={order.id} className="hover:bg-[#fdfbfb] transition-colors group">
                           <td className="px-3 py-4 lg:px-4">
-                            <div className="font-mono text-[11px] lg:text-xs font-bold text-[#3d261d] uppercase">{order.id.slice(0, 8)}</div>
-                            <div className="text-[10px] lg:text-[11px] font-medium text-gray-400 mt-0.5">{new Date(order.created_at).toLocaleDateString()}</div>
+                            <Link href={`/dashboard/orders/${order.id}`} className="block group/link">
+                              <div className="font-mono text-[11px] lg:text-xs font-bold text-[#3d261d] uppercase group-hover/link:text-[#5a3f31] transition-colors">{order.id.slice(0, 8)}</div>
+                              <div className="flex items-center gap-1.5 text-[10px] lg:text-[11px] font-medium text-gray-400 mt-0.5">
+                                {new Date(order.created_at).toLocaleDateString()}
+                                <FaEye size={11} className="group-hover/link:text-[#5a3f31] transition-colors" />
+                              </div>
+                            </Link>
                           </td>
                           <td className="px-3 py-4 lg:px-4">
                             <div className="text-[12px] lg:text-[13px] font-bold text-[#3d261d]">{order.customer_name}</div>
@@ -274,9 +290,12 @@ export function DashboardContent() {
                               {order.payment_method === 'COD' ? `${order.courier} (COD)` : order.courier}
                             </div>
                           </td>
-                          <td className="px-3 py-4 lg:px-4 hidden max-w-[100px]">
-                            <div className="text-[11px] lg:text-[12px] font-medium text-[#5a3f31] max-w-[140px] lg:max-w-[180px] truncate leading-relaxed" title={order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}>
-                              {order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}
+                          <td className="px-3 py-4 lg:px-4 max-w-[120px]">
+                            <div className="flex flex-col gap-1">
+                              <span className="inline-flex self-start px-1.5 py-0.5 bg-[#5a3f31]/10 text-[#5a3f31] rounded text-[9px] font-bold">{order.items?.reduce((sum, i) => sum + (i.quantity || 1), 0) || 0} unit{(order.items?.reduce((sum, i) => sum + (i.quantity || 1), 0) || 0) !== 1 ? 's' : ''}</span>
+                              <div className="text-[11px] lg:text-[12px] font-medium text-[#5a3f31] truncate leading-relaxed" title={order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}>
+                                {order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}
+                              </div>
                             </div>
                           </td>
                           <td className="px-3 py-4 lg:px-4 text-[12px] lg:text-[13px] font-black text-[#3d261d] tracking-tight text-right sm:text-left">

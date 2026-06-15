@@ -34,8 +34,16 @@ export function AnalyticsContent() {
 
   useEffect(() => {
     async function fetchData() {
-      const { data: orders } = await supabase.from("orders").select("total_amount, payment_status, created_at, items");
-      if (!orders) return;
+      const { data: orders, error } = await supabase.from("orders").select("total_amount, payment_status, created_at, items");
+      if (error) {
+        console.error("Analytics fetch error:", error);
+        setLoading(false);
+        return;
+      }
+      if (!orders) { setLoading(false); return; }
+
+      const uniqueStatuses = [...new Set(orders.map(o => o.payment_status))];
+      console.log("Analytics - payment_statuses:", uniqueStatuses, "sample total_amount:", orders[0]?.total_amount, typeof orders[0]?.total_amount);
 
       // Overall Stats
       setTotalOrders(orders.length);
@@ -43,8 +51,8 @@ export function AnalyticsContent() {
       const paidOrders = orders.filter(o => o.payment_status === "Paid");
       const pendingOrders = orders.filter(o => o.payment_status !== "Paid" && o.payment_status !== "Failed");
       
-      const totalRev = paidOrders.reduce((sum, o) => sum + o.total_amount, 0);
-      const pendingRev = pendingOrders.reduce((sum, o) => sum + o.total_amount, 0);
+      const totalRev = paidOrders.reduce((sum, o) => sum + Number(o.total_amount), 0);
+      const pendingRev = pendingOrders.reduce((sum, o) => sum + Number(o.total_amount), 0);
       
       setTotalRevenue(totalRev);
       setPendingRevenue(pendingRev);
@@ -54,7 +62,7 @@ export function AnalyticsContent() {
       const revMap: Record<string, number> = {};
       paidOrders.forEach(o => {
         const date = new Date(o.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        revMap[date] = (revMap[date] || 0) + o.total_amount;
+        revMap[date] = (revMap[date] || 0) + Number(o.total_amount);
       });
       
       // Sort chronologically and take the last 7 days
