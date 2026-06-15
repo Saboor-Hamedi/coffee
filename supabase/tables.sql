@@ -81,9 +81,13 @@ CREATE INDEX IF NOT EXISTS idx_orders_order_status ON public.orders(order_status
 CREATE TABLE IF NOT EXISTS public.store_settings (
   id integer PRIMARY KEY DEFAULT 1,
   whatsapp_number text NOT NULL DEFAULT '62895365910015',
+  midtrans_client_key text DEFAULT '',
   updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL,
   CONSTRAINT single_row CHECK (id = 1)
 );
+
+-- Ensure the column exists if the table was already created previously
+ALTER TABLE public.store_settings ADD COLUMN IF NOT EXISTS midtrans_client_key text DEFAULT '';
 
 -- RLS for store_settings
 ALTER TABLE public.store_settings ENABLE ROW LEVEL SECURITY;
@@ -108,6 +112,37 @@ CREATE POLICY "Admins and managers can update orders."
       SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager')
     )
   );
+
+-- Secure API Keys Table
+CREATE TABLE IF NOT EXISTS public.api_keys (
+  id integer PRIMARY KEY DEFAULT 1,
+  midtrans_server_key text DEFAULT '',
+  updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL,
+  CONSTRAINT api_keys_single_row CHECK (id = 1)
+);
+
+-- RLS for api_keys
+ALTER TABLE public.api_keys ENABLE ROW LEVEL SECURITY;
+
+-- ONLY admins and managers can select from api_keys
+CREATE POLICY "Admins can view api keys" ON public.api_keys FOR SELECT USING (
+    EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+);
+
+-- ONLY admins and managers can update api_keys
+CREATE POLICY "Admins can update api keys" ON public.api_keys FOR UPDATE USING (
+    EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+);
+
+-- ONLY admins and managers can insert into api_keys
+CREATE POLICY "Admins can insert api keys" ON public.api_keys FOR INSERT WITH CHECK (
+    EXISTS (SELECT 1 FROM public.user_profiles WHERE id = auth.uid() AND role IN ('admin', 'manager'))
+);
+
+-- Insert default row
+INSERT INTO public.api_keys (id, midtrans_server_key)
+VALUES (1, '')
+ON CONFLICT (id) DO NOTHING;
 
 -- Anyone can insert an order (Guest checkout or logged in)
 CREATE POLICY "Anyone can insert orders."

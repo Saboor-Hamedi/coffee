@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from "react";
 import { supabase } from "@/lib/supabase";
 import { Sidebar } from "@/components/dashboard/Sidebar";
 import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
-import { FaUser, FaLock, FaCamera, FaEnvelope, FaSave, FaStore, FaWhatsapp } from "react-icons/fa";
+import { FaUser, FaLock, FaCamera, FaEnvelope, FaSave, FaStore, FaWhatsapp, FaKey } from "react-icons/fa";
 
 interface UserProfile {
   id: string;
@@ -21,7 +21,7 @@ export function SettingsContent() {
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<"profile" | "security" | "store">("profile");
+  const [activeTab, setActiveTab] = useState<"profile" | "security" | "store" | "api">("profile");
   
   // Profile Form State
   const [firstName, setFirstName] = useState("");
@@ -39,6 +39,12 @@ export function SettingsContent() {
   const [whatsappNumber, setWhatsappNumber] = useState("");
   const [savingStore, setSavingStore] = useState(false);
   const [storeMessage, setStoreMessage] = useState({ text: "", type: "" });
+
+  // API Keys State
+  const [midtransClientKey, setMidtransClientKey] = useState("");
+  const [midtransServerKey, setMidtransServerKey] = useState("");
+  const [savingApi, setSavingApi] = useState(false);
+  const [apiMessage, setApiMessage] = useState({ text: "", type: "" });
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -80,6 +86,17 @@ export function SettingsContent() {
         
       if (storeData) {
         setWhatsappNumber(storeData.whatsapp_number || "");
+        setMidtransClientKey(storeData.midtrans_client_key || "");
+      }
+      
+      const { data: apiData } = await supabase
+        .from("api_keys")
+        .select("*")
+        .eq("id", 1)
+        .single();
+        
+      if (apiData) {
+        setMidtransServerKey(apiData.midtrans_server_key || "");
       }
       
       setLoading(false);
@@ -181,7 +198,7 @@ export function SettingsContent() {
 
     const { error } = await supabase
       .from("store_settings")
-      .upsert({ id: 1, whatsapp_number: whatsappNumber });
+      .upsert({ id: 1, whatsapp_number: whatsappNumber, midtrans_client_key: midtransClientKey });
 
     if (error) {
       setStoreMessage({ text: "Failed to update store settings: " + error.message, type: "error" });
@@ -190,6 +207,30 @@ export function SettingsContent() {
       setTimeout(() => setStoreMessage({ text: "", type: "" }), 3000);
     }
     setSavingStore(false);
+  };
+
+  const handleApiSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingApi(true);
+    setApiMessage({ text: "", type: "" });
+
+    // Save client key to store_settings
+    const { error: storeError } = await supabase
+      .from("store_settings")
+      .upsert({ id: 1, whatsapp_number: whatsappNumber, midtrans_client_key: midtransClientKey });
+
+    // Save server key to api_keys
+    const { error: apiError } = await supabase
+      .from("api_keys")
+      .upsert({ id: 1, midtrans_server_key: midtransServerKey });
+
+    if (storeError || apiError) {
+      setApiMessage({ text: "Failed to update API keys.", type: "error" });
+    } else {
+      setApiMessage({ text: "API keys updated successfully!", type: "success" });
+      setTimeout(() => setApiMessage({ text: "", type: "" }), 3000);
+    }
+    setSavingApi(false);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -233,43 +274,55 @@ export function SettingsContent() {
         <AdminNavbar role={userRole} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
         
         <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-4xl mx-auto space-y-6">
+          <div className="max-w-5xl mx-auto space-y-6">
             <div>
               <h2 className="text-2xl font-bold text-[#3d261d]">Settings</h2>
               <p className="text-[#8c6b5d] text-sm mt-1">Manage your account preferences and security.</p>
             </div>
 
-            {/* Tabs */}
-            <div className="flex overflow-x-auto space-x-1 bg-white p-1 rounded-xl shadow-sm border border-black/5 w-full sm:w-fit scrollbar-hide">
-              <button
-                onClick={() => setActiveTab("profile")}
-                className={`flex-shrink-0 px-4 py-2 text-sm font-bold rounded-lg flex items-center gap-2 transition-colors ${
-                  activeTab === "profile" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
-                }`}
-              >
-                <FaUser /> Profile Details
-              </button>
-              <button
-                onClick={() => setActiveTab("security")}
-                className={`flex-shrink-0 px-4 py-2 text-sm font-bold rounded-lg flex items-center gap-2 transition-colors ${
-                  activeTab === "security" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
-                }`}
-              >
-                <FaLock /> Security
-              </button>
-              {(userRole === 'Admin' || userRole === 'Manager') && (
+            <div className="flex flex-col lg:flex-row gap-6 items-start">
+              {/* Sidebar Tabs */}
+              <div className="w-full lg:w-64 shrink-0 flex flex-col space-y-1 bg-white p-2 rounded-2xl shadow-sm border border-black/5">
                 <button
-                  onClick={() => setActiveTab("store")}
-                  className={`flex-shrink-0 px-4 py-2 text-sm font-bold rounded-lg flex items-center gap-2 transition-colors ${
-                    activeTab === "store" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
+                  onClick={() => setActiveTab("profile")}
+                  className={`w-full text-left px-4 py-3 text-sm font-bold rounded-xl flex items-center gap-3 transition-colors ${
+                    activeTab === "profile" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
                   }`}
                 >
-                  <FaStore /> Store Settings
+                  <FaUser /> Profile Details
                 </button>
-              )}
-            </div>
+                <button
+                  onClick={() => setActiveTab("security")}
+                  className={`w-full text-left px-4 py-3 text-sm font-bold rounded-xl flex items-center gap-3 transition-colors ${
+                    activeTab === "security" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
+                  }`}
+                >
+                  <FaLock /> Security
+                </button>
+                {(userRole === 'Admin' || userRole === 'Manager') && (
+                  <>
+                    <button
+                      onClick={() => setActiveTab("store")}
+                      className={`w-full text-left px-4 py-3 text-sm font-bold rounded-xl flex items-center gap-3 transition-colors ${
+                        activeTab === "store" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
+                      }`}
+                    >
+                      <FaStore /> Store Settings
+                    </button>
+                    <button
+                      onClick={() => setActiveTab("api")}
+                      className={`w-full text-left px-4 py-3 text-sm font-bold rounded-xl flex items-center gap-3 transition-colors ${
+                        activeTab === "api" ? "bg-[#5a3f31] text-white" : "text-gray-500 hover:text-[#3d261d] hover:bg-gray-50"
+                      }`}
+                    >
+                      <FaKey /> API Keys
+                    </button>
+                  </>
+                )}
+              </div>
 
-            <div className="bg-white rounded-2xl shadow-sm border border-black/5 p-4 sm:p-6 md:p-8">
+              {/* Main Content Area */}
+              <div className="flex-1 w-full bg-white rounded-2xl shadow-sm border border-black/5 p-4 sm:p-6 md:p-8">
               {activeTab === "profile" && (
                 <form onSubmit={handleProfileSubmit} className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
                   
@@ -464,6 +517,58 @@ export function SettingsContent() {
                   </div>
                 </form>
               )}
+              {activeTab === "api" && (userRole === 'Admin' || userRole === 'Manager') && (
+                <form onSubmit={handleApiSubmit} className="space-y-6 animate-in fade-in slide-in-from-bottom-2 duration-300">
+                  <div>
+                    <h3 className="text-sm font-bold text-[#3d261d] mb-4">Midtrans API Keys</h3>
+                    <p className="text-xs text-gray-500 mb-6">Configure your payment gateway keys here instead of in the .env.local file. Your Server Key is securely stored and inaccessible to the public.</p>
+                    
+                    <div className="space-y-4 max-w-md">
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#8c6b5d] uppercase tracking-wider flex items-center gap-1.5">
+                          <FaKey /> Client Key
+                        </label>
+                        <input
+                          type="text"
+                          value={midtransClientKey}
+                          onChange={(e) => setMidtransClientKey(e.target.value)}
+                          className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                          placeholder="SB-Mid-client-XXXXX"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label className="text-xs font-bold text-[#8c6b5d] uppercase tracking-wider flex items-center gap-1.5">
+                          <FaLock className="text-red-500" /> Server Key
+                        </label>
+                        <input
+                          type="password"
+                          value={midtransServerKey}
+                          onChange={(e) => setMidtransServerKey(e.target.value)}
+                          className="w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-xl text-sm font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all"
+                          placeholder="SB-Mid-server-XXXXX"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  {apiMessage.text && (
+                    <div className={`max-w-md p-3 rounded-lg text-sm font-medium ${apiMessage.type === 'success' ? 'bg-green-50 text-green-700' : 'bg-red-50 text-red-700'}`}>
+                      {apiMessage.text}
+                    </div>
+                  )}
+
+                  <div className="flex justify-start pt-2">
+                    <button
+                      type="submit"
+                      disabled={savingApi}
+                      className="w-full sm:w-auto px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2 shadow-sm shadow-[#5a3f31]/20"
+                    >
+                      {savingApi ? "Saving..." : <><FaSave /> Save Keys</>}
+                    </button>
+                  </div>
+                </form>
+              )}
+            </div>
             </div>
           </div>
         </main>

@@ -175,74 +175,78 @@ export function DashboardContent() {
             </div>
 
             {/* Enhanced Stats Row */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-5">
-              <div className="bg-white rounded-2xl p-5 lg:p-6 border border-black/5 shadow-sm flex items-center gap-5 transition-transform hover:-translate-y-1 duration-300">
-                <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-[#5a3f31]/5 flex items-center justify-center text-[#5a3f31]">
-                  <FaBoxOpen size={20} className="lg:text-[24px]" />
+            {role !== 'Customer' && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 lg:gap-5">
+                <div className="bg-white rounded-2xl p-5 lg:p-6 border border-black/5 shadow-sm flex items-center gap-5 transition-transform hover:-translate-y-1 duration-300">
+                  <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-[#5a3f31]/5 flex items-center justify-center text-[#5a3f31]">
+                    <FaBoxOpen size={20} className="lg:text-[24px]" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">Total Orders</p>
+                    <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">{totalOrders}</h3>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">Total Orders</p>
-                  <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">{totalOrders}</h3>
+                
+                <div className="bg-white rounded-2xl p-5 lg:p-6 border border-black/5 shadow-sm flex items-center gap-5 transition-transform hover:-translate-y-1 duration-300">
+                  <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-green-50 flex items-center justify-center text-green-600">
+                    <FaDollarSign size={20} className="lg:text-[24px]" />
+                  </div>
+                  <div>
+                    <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">
+                      Paid Revenue
+                    </p>
+                    <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">
+                      Rp {revenue.toLocaleString('id-ID')}
+                    </h3>
+                  </div>
                 </div>
               </div>
-              
-              <div className="bg-white rounded-2xl p-5 lg:p-6 border border-black/5 shadow-sm flex items-center gap-5 transition-transform hover:-translate-y-1 duration-300">
-                <div className="w-12 h-12 lg:w-14 lg:h-14 rounded-full bg-green-50 flex items-center justify-center text-green-600">
-                  <FaDollarSign size={20} className="lg:text-[24px]" />
-                </div>
-                <div>
-                  <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">
-                    {role === 'Customer' ? 'Total Spent' : 'Paid Revenue'}
-                  </p>
-                  <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">
-                    Rp {revenue.toLocaleString('id-ID')}
-                  </h3>
-                </div>
-              </div>
-            </div>
+            )}
 
             {/* Controls */}
-            <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-3 sm:p-4 rounded-2xl border border-black/5 shadow-sm">
-              <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full md:w-auto">
-                <div className="flex flex-col w-full sm:w-auto">
-                  <span className="text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1 ml-1">Status</span>
-                  <select 
-                    value={statusFilter} 
-                    onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
-                    className="px-3 py-2 lg:px-4 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm font-semibold text-[#3d261d] focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all cursor-pointer w-full"
-                  >
-                    <option value="All">All Statuses</option>
-                    <option value="Awaiting Payment">Awaiting Payment</option>
-                    <option value="Paid">Paid</option>
-                  </select>
+            {role !== 'Customer' && (
+              <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 bg-white p-3 sm:p-4 rounded-2xl border border-black/5 shadow-sm">
+                <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 w-full md:w-auto">
+                  <div className="flex flex-col w-full sm:w-auto">
+                    <span className="text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1 ml-1">Status</span>
+                    <select 
+                      value={statusFilter} 
+                      onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }}
+                      className="px-3 py-2 lg:px-4 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm font-semibold text-[#3d261d] focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all cursor-pointer w-full"
+                    >
+                      <option value="All">All Statuses</option>
+                      <option value="Awaiting Payment">Awaiting Payment</option>
+                      <option value="Paid">Paid</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-col w-full sm:w-auto">
+                    <span className="text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1 ml-1">Sort By</span>
+                    <select 
+                      value={sortBy} 
+                      onChange={(e) => setSortBy(e.target.value)}
+                      className="px-3 py-2 lg:px-4 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm font-semibold text-[#3d261d] focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all cursor-pointer w-full"
+                    >
+                      <option value="Date (Newest)">Newest First</option>
+                      <option value="Date (Oldest)">Oldest First</option>
+                      <option value="Amount (Highest)">Highest Amount</option>
+                      <option value="Amount (Lowest)">Lowest Amount</option>
+                    </select>
+                  </div>
                 </div>
 
-                <div className="flex flex-col w-full sm:w-auto">
-                  <span className="text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1 ml-1">Sort By</span>
-                  <select 
-                    value={sortBy} 
-                    onChange={(e) => setSortBy(e.target.value)}
-                    className="px-3 py-2 lg:px-4 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm font-semibold text-[#3d261d] focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] transition-all cursor-pointer w-full"
-                  >
-                    <option value="Date (Newest)">Newest First</option>
-                    <option value="Date (Oldest)">Oldest First</option>
-                    <option value="Amount (Highest)">Highest Amount</option>
-                    <option value="Amount (Lowest)">Lowest Amount</option>
-                  </select>
+                <div className="relative w-full md:w-72">
+                  <input 
+                    type="text" 
+                    placeholder="Search order ID, name..." 
+                    value={localSearchQuery}
+                    onChange={(e) => setLocalSearchQuery(e.target.value)}
+                    className="pl-9 pr-3 py-2.5 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] w-full transition-all placeholder:text-gray-400 font-medium text-[#3d261d]"
+                  />
+                  <FaSearch size={12} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
                 </div>
               </div>
-
-              <div className="relative w-full md:w-72">
-                <input 
-                  type="text" 
-                  placeholder="Search order ID, name..." 
-                  value={localSearchQuery}
-                  onChange={(e) => setLocalSearchQuery(e.target.value)}
-                  className="pl-9 pr-3 py-2.5 bg-[#fdfbfb] border border-black/5 rounded-xl text-xs lg:text-sm focus:outline-none focus:ring-2 focus:ring-[#5a3f31]/20 focus:border-[#5a3f31] w-full transition-all placeholder:text-gray-400 font-medium text-[#3d261d]"
-                />
-                <FaSearch size={12} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-              </div>
-            </div>
+            )}
 
             {/* Orders Table Container */}
             <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden flex flex-col">

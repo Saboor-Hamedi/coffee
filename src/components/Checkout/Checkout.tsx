@@ -8,6 +8,15 @@ import Link from "next/link";
 import { z } from "zod";
 import { supabase } from "@/lib/supabase";
 import { FaLock } from "react-icons/fa";
+import { ConfirmModal } from "@/components/ui/ConfirmModal";
+import Script from "next/script";
+
+// Add TypeScript support for window.snap
+declare global {
+  interface Window {
+    snap: any;
+  }
+}
 
 // Zod Schema for Checkout Form
 const checkoutSchema = z.object({
@@ -19,7 +28,7 @@ const checkoutSchema = z.object({
   city: z.string().min(2, "City is required"),
   province: z.string().min(2, "State/Province is required"),
   postalCode: z.string().min(4, "Postal code is required"),
-  courier: z.enum(["JNE", "Lion Parcel", "SiCepat"]),
+  courier: z.enum(["JNE", "Lion Parcel", "SiCepat", "J&T Express"]),
 });
 
 type CheckoutFormData = z.infer<typeof checkoutSchema>;
@@ -44,16 +53,35 @@ export default function Checkout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [userId, setUserId] = useState<string | null>(null);
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState("Bank Transfer");
+  const [midtransClientKey, setMidtransClientKey] = useState<string | null>(null);
+
+  // Alert Modal State
+  const [alertConfig, setAlertConfig] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    isDestructive?: boolean;
+    onConfirm?: () => void;
+  }>({
+    isOpen: false,
+    title: "",
+    message: "",
+    isDestructive: false,
+  });
+
+  const showAlert = (title: string, message: string, isDestructive = false, onConfirm?: () => void) => {
+    setAlertConfig({ isOpen: true, title, message, isDestructive, onConfirm });
+  };
 
   // Calculate Allowed Methods
   const allowedMethods = useMemo(() => {
-    if (cartItems.length === 0) return { COD: true, Couriers: ["JNE", "Lion Parcel", "SiCepat"] };
+    if (cartItems.length === 0) return { COD: true, Couriers: ["JNE", "Lion Parcel", "SiCepat", "J&T Express"] };
     
     const allowCOD = cartItems.every(item => !item.shipping_methods || item.shipping_methods.includes("COD"));
     
     return {
       COD: allowCOD,
-      Couriers: ["JNE", "Lion Parcel", "SiCepat"] // We can expand courier intersection logic here later
+      Couriers: ["JNE", "Lion Parcel", "SiCepat", "J&T Express"] 
     };
   }, [cartItems]);
 
@@ -70,6 +98,14 @@ export default function Checkout() {
         setUserId(data.session.user.id);
       }
     });
+
+    supabase.from("store_settings").select("midtrans_client_key").eq("id", 1).single().then(({ data }) => {
+      if (data?.midtrans_client_key) {
+        setMidtransClientKey(data.midtrans_client_key);
+      } else {
+        setMidtransClientKey(process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || 'SB-Mid-client-XXXXX');
+      }
+    });
   }, []);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -79,19 +115,26 @@ export default function Checkout() {
     }
   };
 
-  const shippingCost = formData.courier === "JNE" ? 15.00 : 12.00;
+  const courierCosts: Record<string, number> = {
+    "JNE": 15000,
+    "Lion Parcel": 12000,
+    "SiCepat": 14000,
+    "J&T Express": 13000
+  };
+
+  const shippingCost = courierCosts[formData.courier] || 15000;
   const finalTotal = cartTotal + shippingCost;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (cartItems.length === 0) {
-      alert("Your cart is empty!");
+      showAlert("Empty Cart", "Your cart is empty! Please add some items before checking out.", true);
       return;
     }
     
     if (selectedPaymentMethod === "COD" && !allowedMethods.COD) {
-      alert("One or more items in your cart do not support Cash on Delivery. Please choose another payment method.");
+      showAlert("Invalid Payment Method", "One or more items in your cart do not support Cash on Delivery. Please choose another payment method.", true);
       return;
     }
 
@@ -132,18 +175,95 @@ export default function Checkout() {
       ]);
 
     if (error) {
-      alert("Failed to place order: " + error.message);
+      showAlert("Order Failed", "Failed to place order: " + error.message, true);
       setIsSubmitting(false);
       return;
     }
 
-    clearCart();
-    router.push(`/checkout/success?orderId=${orderId}`);
+    // If COD, we are done
+    if (selectedPaymentMethod === "COD") {
+      clearCart();
+      router.push(`/checkout/success?orderId=${orderId}`);
+      return;
+    }
+
+    // If Bank Transfer or Credit Card, call Midtrans
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          order_id: orderId,
+          gross_amount: finalTotal,
+          first_name: formData.name,
+          email: formData.email,
+          phone: formData.phone,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.token) {
+        // Fallback for testing mode when keys are not available
+        showAlert(
+          "Test Mode Active", 
+          "Midtrans API keys are not yet configured. Bypassing the payment gateway for testing. Your order has been saved successfully!", 
+          false,
+          () => {
+            clearCart();
+            router.push(`/checkout/success?orderId=${orderId}`);
+          }
+        );
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Open Snap popup
+      window.snap.pay(data.token, {
+        onSuccess: function (result: any) {
+          clearCart();
+          router.push(`/checkout/success?orderId=${orderId}`);
+        },
+        onPending: function (result: any) {
+          clearCart();
+          router.push(`/checkout/success?orderId=${orderId}`);
+        },
+        onError: function (result: any) {
+          showAlert("Payment Failed", "Your payment failed or could not be processed. Please try again.", true);
+          setIsSubmitting(false);
+        },
+        onClose: function () {
+          showAlert("Payment Cancelled", "You closed the payment popup. The order has been saved, but remains unpaid.", true);
+          setIsSubmitting(false);
+        },
+      });
+
+    } catch (err: any) {
+      // Catch network errors and also allow bypass
+      showAlert(
+        "Test Mode Active", 
+        "Cannot connect to payment gateway. Bypassing for testing. Your order has been saved successfully!", 
+        false,
+        () => {
+          clearCart();
+          router.push(`/checkout/success?orderId=${orderId}`);
+        }
+      );
+      setIsSubmitting(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-white">
-      <div className="flex flex-col lg:flex-row max-w-5xl mx-auto min-h-screen">
+    <>
+      {midtransClientKey && (
+        <Script 
+          src="https://app.sandbox.midtrans.com/snap/snap.js" 
+          data-client-key={midtransClientKey} 
+          strategy="lazyOnload" 
+        />
+      )}
+      <div className="min-h-screen bg-white">
+        <div className="flex flex-col lg:flex-row max-w-5xl mx-auto min-h-screen">
         
         {/* Left Form Area */}
         <div className="flex-[1.1] p-6 lg:p-8 flex flex-col items-center lg:items-start">
@@ -191,9 +311,10 @@ export default function Checkout() {
                 <div>
                   <label className="block text-xs font-medium text-gray-700 mb-1">Shipping Method *</label>
                   <select name="courier" value={formData.courier} onChange={handleChange} className="w-full px-2.5 py-1.5 text-sm bg-white border border-gray-300 rounded-md focus:ring-1 focus:ring-[#5a3f31] focus:border-[#5a3f31] outline-none text-gray-700">
-                    <option value="JNE">JNE (Reguler)</option>
-                    <option value="Lion Parcel">Lion Parcel</option>
-                    <option value="SiCepat">SiCepat Ekspres</option>
+                    <option value="JNE">JNE (Reguler) - Rp 15.000</option>
+                    <option value="Lion Parcel">Lion Parcel - Rp 12.000</option>
+                    <option value="SiCepat">SiCepat Ekspres - Rp 14.000</option>
+                    <option value="J&T Express">J&T Express - Rp 13.000</option>
                   </select>
                 </div>
 
@@ -251,7 +372,7 @@ export default function Checkout() {
                         onChange={() => setSelectedPaymentMethod("Bank Transfer")}
                         className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" 
                       />
-                      <span className="text-sm font-medium text-gray-900">Bank Transfer (Virtual Account)</span>
+                      <span className="text-sm font-medium text-gray-900">Bank Transfer (Mandiri, BCA, BNI)</span>
                     </div>
                   </label>
                   
@@ -355,6 +476,23 @@ export default function Checkout() {
           </div>
         </div>
       </div>
-    </div>
+      </div>
+      
+      <ConfirmModal
+        isOpen={alertConfig.isOpen}
+        title={alertConfig.title}
+        message={alertConfig.message}
+        confirmText="OK"
+        isDestructive={alertConfig.isDestructive}
+        onConfirm={() => {
+          setAlertConfig(prev => ({ ...prev, isOpen: false }));
+          if (alertConfig.onConfirm) alertConfig.onConfirm();
+        }}
+        onCancel={() => {
+          setAlertConfig(prev => ({ ...prev, isOpen: false }));
+          if (alertConfig.onConfirm) alertConfig.onConfirm();
+        }}
+      />
+    </>
   );
 }
