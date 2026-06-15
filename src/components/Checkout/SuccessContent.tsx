@@ -110,10 +110,11 @@ export default function SuccessContent() {
           
           <p className="text-gray-500 text-xs mb-8">
             Order <span className="font-semibold text-gray-900">#{orderId?.slice(0,8)}</span> has been recorded. 
-            {!isExpired && " Please complete your payment before the timer runs out."}
+            {!isExpired && order.payment_method !== 'COD' && " Please complete your payment before the timer runs out."}
+            {!isExpired && order.payment_method === 'COD' && " We are preparing your order for delivery."}
           </p>
 
-          {!isExpired && (
+          {!isExpired && order.payment_method !== 'COD' && (
             <div className="mb-6 w-full flex flex-col items-center lg:items-start">
               <label className="block text-xs font-medium text-gray-500 mb-1.5">Time Remaining</label>
               <div className="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-md font-mono text-sm font-bold tracking-wider border border-[#5a3f31]/20 bg-[#5a3f31]/5 text-[#5a3f31]">
@@ -136,30 +137,34 @@ export default function SuccessContent() {
                 <div className="space-y-2 mb-4">
                   <div className="flex justify-between items-center text-xs">
                     <span className="text-gray-500">Total Amount</span>
-                    <span className="font-bold text-gray-900">RS. {Number(order.total_amount).toFixed(2)}</span>
+                    <span className="font-bold text-gray-900">Rp {Number(order.total_amount).toLocaleString('id-ID')}</span>
                   </div>
                   <div className="flex justify-between items-center text-xs">
-                    <span className="text-gray-500">Bank Transfer</span>
-                    <span className="font-semibold text-gray-900">BCA Virtual Account</span>
+                    <span className="text-gray-500">{order.payment_method === 'COD' ? 'Payment Method' : 'Bank Transfer'}</span>
+                    <span className="font-semibold text-gray-900">{order.payment_method === 'COD' ? 'Cash on Delivery' : 'BCA Virtual Account'}</span>
                   </div>
                 </div>
 
-                <div className="pt-3 border-t border-gray-100">
-                  <span className="block text-[11px] font-medium text-gray-500 mb-1.5 text-center lg:text-left">Virtual Account Number</span>
-                  <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded px-2.5 py-1.5">
-                    <span className="font-mono text-sm font-bold tracking-widest text-[#5a3f31]">{vaNumber}</span>
-                    <button 
-                      onClick={copyToClipboard}
-                      className="text-[#5a3f31] hover:text-[#432d22] transition-colors flex items-center gap-1.5 text-[11px] font-semibold bg-white border border-gray-200 px-2 py-1 rounded"
-                    >
-                      <FaCopy size={10} /> {copied ? "Copied!" : "Copy"}
-                    </button>
+                {order.payment_method !== 'COD' && (
+                  <div className="pt-3 border-t border-gray-100">
+                    <span className="block text-[11px] font-medium text-gray-500 mb-1.5 text-center lg:text-left">Virtual Account Number</span>
+                    <div className="flex items-center justify-between bg-gray-50 border border-gray-200 rounded px-2.5 py-1.5">
+                      <span className="font-mono text-sm font-bold tracking-widest text-[#5a3f31]">{vaNumber}</span>
+                      <button 
+                        onClick={copyToClipboard}
+                        className="text-[#5a3f31] hover:text-[#432d22] transition-colors flex items-center gap-1.5 text-[11px] font-semibold bg-white border border-gray-200 px-2 py-1 rounded"
+                      >
+                        <FaCopy size={10} /> {copied ? "Copied!" : "Copy"}
+                      </button>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
 
               <p className="text-[11px] text-gray-400 leading-relaxed text-center lg:text-left">
-                After payment is completed, we will immediately process your order for shipping via your chosen courier.
+                {order.payment_method === 'COD' 
+                  ? 'Your order will be shipped soon. Please prepare exact cash for the delivery courier.'
+                  : 'After payment is completed, we will immediately process your order for shipping via your chosen courier.'}
               </p>
             </div>
           )}
@@ -193,7 +198,7 @@ export default function SuccessContent() {
             </div>
             <div className="flex justify-between text-sm font-bold text-gray-900 pt-2 border-t border-gray-200">
               <span>Total</span>
-              <span>RS. {Number(order.total_amount).toFixed(2)}</span>
+              <span>Rp {Number(order.total_amount).toLocaleString('id-ID')}</span>
             </div>
           </div>
 

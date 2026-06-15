@@ -1,6 +1,7 @@
 "use client";
 
-import { FaMapMarkerAlt, FaEnvelope, FaPhoneAlt, FaClock } from "react-icons/fa";
+import { useState } from "react";
+import { FaMapMarkerAlt, FaEnvelope, FaPhoneAlt, FaClock, FaCheckCircle } from "react-icons/fa";
 import { APP_SLOGAN, ASSETS, CONTACT } from "@/lib/constants";
 import { openingHours } from "@/data/opening-hours";
 
@@ -14,6 +15,9 @@ const bgStyle: React.CSSProperties = {
 };
 
 export function Contact() {
+  const [status, setStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
+  const [errorMessage, setErrorMessage] = useState("");
+
   return (
     <div id="contact" className="py-14" style={bgStyle}>
       <div className="bg-black/40 min-h-[400px] flex items-center py-10">
@@ -93,13 +97,46 @@ export function Contact() {
             </div>
             <form
               data-aos="fade-left"
-              onSubmit={(e) => {
+              onSubmit={async (e) => {
                 e.preventDefault();
-                e.currentTarget.reset();
-                alert("Thank you! Your message has been sent.");
+                setStatus("submitting");
+                setErrorMessage("");
+
+                const form = e.currentTarget;
+                const formData = new FormData(form);
+                const name = formData.get("name") as string;
+                const email = formData.get("email") as string;
+                const message = formData.get("message") as string;
+
+                const { supabase } = await import("@/lib/supabase");
+                const { error } = await supabase.from("contact_messages").insert([
+                  { name, email, message }
+                ]);
+
+                if (error) {
+                  setStatus("error");
+                  setErrorMessage(error.message);
+                } else {
+                  setStatus("success");
+                  form.reset();
+                  
+                  // Reset success message after 5 seconds
+                  setTimeout(() => setStatus("idle"), 5000);
+                }
               }}
-              className="space-y-3 bg-white/10 backdrop-blur-sm p-5 rounded-xl"
+              className="space-y-3 bg-white/10 backdrop-blur-sm p-5 rounded-xl flex flex-col justify-center"
             >
+              {status === "success" && (
+                <div className="bg-green-500/20 border border-green-500/30 p-3 rounded-lg flex items-center gap-3 text-green-100 mb-2">
+                  <FaCheckCircle className="text-green-400 shrink-0" />
+                  <p className="text-sm font-medium">Successfully sent message. We will get back to you soon!</p>
+                </div>
+              )}
+              {status === "error" && (
+                <div className="bg-red-500/20 border border-red-500/30 p-3 rounded-lg text-red-100 mb-2 text-sm">
+                  Failed to send message: {errorMessage}
+                </div>
+              )}
               <div>
                 <label htmlFor="contact-name" className="sr-only">
                   Your Name
@@ -110,7 +147,8 @@ export function Contact() {
                   name="name"
                   placeholder="Your Name"
                   required
-                  className="w-full px-3 py-2.5 rounded-lg bg-white/15 text-white placeholder-white/50 border border-white/15 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                  disabled={status === "submitting"}
+                  className="w-full px-3 py-2.5 rounded-lg bg-white/15 text-white placeholder-white/50 border border-white/15 focus:outline-none focus:ring-2 focus:ring-primary text-sm disabled:opacity-50"
                 />
               </div>
               <div>
@@ -123,7 +161,8 @@ export function Contact() {
                   name="email"
                   placeholder="Your Email"
                   required
-                  className="w-full px-3 py-2.5 rounded-lg bg-white/15 text-white placeholder-white/50 border border-white/15 focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                  disabled={status === "submitting"}
+                  className="w-full px-3 py-2.5 rounded-lg bg-white/15 text-white placeholder-white/50 border border-white/15 focus:outline-none focus:ring-2 focus:ring-primary text-sm disabled:opacity-50"
                 />
               </div>
               <div>
@@ -136,14 +175,16 @@ export function Contact() {
                   name="message"
                   placeholder="Your Message"
                   required
-                  className="w-full px-3 py-2.5 rounded-lg bg-white/15 text-white placeholder-white/50 border border-white/15 focus:outline-none focus:ring-2 focus:ring-primary text-sm resize-none"
+                  disabled={status === "submitting"}
+                  className="w-full px-3 py-2.5 rounded-lg bg-white/15 text-white placeholder-white/50 border border-white/15 focus:outline-none focus:ring-2 focus:ring-primary text-sm resize-none disabled:opacity-50"
                 />
               </div>
               <button
                 type="submit"
-                className="w-full bg-gradient-to-r from-primary to-secondary text-white py-2.5 px-6 rounded-lg hover:scale-[1.02] duration-200 font-semibold text-sm"
+                disabled={status === "submitting"}
+                className="w-full bg-gradient-to-r from-primary to-secondary text-white py-2.5 px-6 rounded-lg hover:scale-[1.02] duration-200 font-semibold text-sm disabled:opacity-70 disabled:hover:scale-100"
               >
-                Send Message
+                {status === "submitting" ? "Sending..." : "Send Message"}
               </button>
             </form>
           </div>

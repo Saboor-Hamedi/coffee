@@ -74,7 +74,10 @@ export default function Checkout() {
     if (!validationResult.success) {
       const formattedErrors: Record<string, string> = {};
       validationResult.error.issues.forEach((issue) => {
-        formattedErrors[issue.path[0]] = issue.message;
+        const key = issue.path[0];
+        if (typeof key === "string") {
+          formattedErrors[key] = issue.message;
+        }
       });
       setErrors(formattedErrors);
       return;
@@ -84,6 +87,10 @@ export default function Checkout() {
 
     const fullAddress = `${formData.address}, ${formData.city}, ${formData.province}, ${formData.postalCode}, ${formData.country}`;
     const orderId = crypto.randomUUID();
+
+    const formElement = e.currentTarget as HTMLFormElement;
+    const paymentMethodInput = formElement.elements.namedItem("payment_method") as RadioNodeList;
+    const selectedPaymentMethod = paymentMethodInput.value || "Bank Transfer";
 
     const { error } = await supabase
       .from("orders")
@@ -96,8 +103,8 @@ export default function Checkout() {
           shipping_address: fullAddress,
           courier: formData.courier,
           total_amount: finalTotal,
-          payment_method: "VA",
-          payment_status: "Awaiting Payment",
+          payment_method: selectedPaymentMethod,
+          payment_status: selectedPaymentMethod === "COD" ? "Pending (COD)" : "Awaiting Payment",
           order_status: "Pending",
           items: cartItems, 
         },
@@ -202,6 +209,37 @@ export default function Checkout() {
                   </div>
                 </div>
               </div>
+
+              <div className="mt-8 border-t border-gray-200 pt-6">
+                <h2 className="text-sm font-semibold text-gray-900 mb-3">Payment Method</h2>
+                <div className="space-y-3">
+                  <label className="flex items-center justify-between p-3 border border-[#5a3f31] bg-[#5a3f31]/5 rounded-md cursor-pointer transition-colors">
+                    <div className="flex items-center gap-3">
+                      <input type="radio" name="payment_method" value="Bank Transfer" defaultChecked className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" />
+                      <span className="text-sm font-medium text-gray-900">Bank Transfer (Virtual Account)</span>
+                    </div>
+                  </label>
+                  
+                  <label className="flex items-center justify-between p-3 border border-gray-200 rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <input type="radio" name="payment_method" value="Credit Card" className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" />
+                      <span className="text-sm font-medium text-gray-900">Credit Card (Stripe)</span>
+                    </div>
+                    <div className="flex gap-1">
+                      <div className="w-8 h-5 bg-gray-200 rounded border border-gray-300"></div>
+                      <div className="w-8 h-5 bg-gray-200 rounded border border-gray-300"></div>
+                    </div>
+                  </label>
+
+                  <label className="flex items-center justify-between p-3 border border-gray-200 rounded-md cursor-pointer hover:bg-gray-50 transition-colors">
+                    <div className="flex items-center gap-3">
+                      <input type="radio" name="payment_method" value="COD" className="w-4 h-4 text-[#5a3f31] focus:ring-[#5a3f31] border-gray-300" />
+                      <span className="text-sm font-medium text-gray-900">Cash on Delivery (COD)</span>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
             </div>
           </form>
           </div>
@@ -229,15 +267,15 @@ export default function Checkout() {
           <div className="space-y-2 mb-5">
             <div className="flex justify-between text-xs text-gray-500">
               <span>Subtotal</span>
-              <span className="font-semibold text-gray-900">RS. {cartTotal.toFixed(2)}</span>
+              <span className="font-semibold text-gray-900">Rp {cartTotal.toLocaleString('id-ID')}</span>
             </div>
             <div className="flex justify-between text-xs text-gray-500">
               <span>Shipping</span>
-              <span className="font-semibold text-gray-900">RS. {shippingCost.toFixed(2)}</span>
+              <span className="font-semibold text-gray-900">Rp {shippingCost.toLocaleString('id-ID')}</span>
             </div>
             <div className="flex justify-between text-sm font-bold text-gray-900 pt-2 border-t border-gray-200">
               <span>Total</span>
-              <span>RS. {finalTotal.toFixed(2)}</span>
+              <span>Rp {finalTotal.toLocaleString('id-ID')}</span>
             </div>
           </div>
 

@@ -40,3 +40,22 @@ html {
 ::-webkit-scrollbar-thumb:hover {
   background: #5a3411;
 }
+
+/* Fix textarea scrollbars clipping into rounded corners */
+textarea::-webkit-scrollbar {
+  width: 6px;
+}
+
+textarea::-webkit-scrollbar-track {
+  background: transparent;
+  margin-block: 16px; /* Pushes the scrollbar track far away from the rounded corners */
+}
+
+textarea::-webkit-scrollbar-thumb {
+  background: rgba(140, 107, 93, 0.3);
+  border-radius: 10px;
+}
+
+textarea::-webkit-scrollbar-thumb:hover {
+  background: rgba(140, 107, 93, 0.7);
+}

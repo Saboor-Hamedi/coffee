@@ -34,7 +34,7 @@ export function Footer() {
                 <li key={index}>
                   <a
                     href={item.link}
-                    className="inline-block hover:scale-105 duration-200"
+                    className="inline-block text-white/80 hover:text-white transition-colors"
                   >
                     {item.title}
                   </a>

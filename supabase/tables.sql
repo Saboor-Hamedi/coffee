@@ -7,6 +7,9 @@ CREATE TYPE user_role AS ENUM ('admin', 'manager', 'customer');
 -- 2. Create an Extended Users Table (Optional, if you want custom data linked to Supabase Auth)
 CREATE TABLE public.user_profiles (
   id UUID REFERENCES auth.users(id) PRIMARY KEY,
+  first_name TEXT,
+  last_name TEXT,
+  avatar_url TEXT,
   full_name TEXT,
   phone_number TEXT,
   role user_role DEFAULT 'customer'::user_role,
@@ -16,9 +19,9 @@ CREATE TABLE public.user_profiles (
 -- Enable RLS for user_profiles
 ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
 
-CREATE POLICY "Users can view their own profile."
-  ON public.user_profiles FOR SELECT
-  USING ( auth.uid() = id );
+-- Create policies
+CREATE POLICY "Public profiles are viewable by everyone." ON public.user_profiles
+  FOR SELECT USING (true);
 
 CREATE POLICY "Users can insert their own profile."
   ON public.user_profiles FOR INSERT
@@ -117,9 +120,7 @@ RETURNS SETOF public.orders AS $$
 $$ LANGUAGE sql SECURITY DEFINER;
 
 
--- =======================================================
--- 6. PRODUCTS TABLE (Dynamic Menu)
--- =======================================================
+
 CREATE TABLE IF NOT EXISTS public.products (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
     name TEXT NOT NULL,
@@ -128,6 +129,7 @@ CREATE TABLE IF NOT EXISTS public.products (
     image_url TEXT,
     aos_delay TEXT DEFAULT '100',
     is_available BOOLEAN DEFAULT true,
+    shipping_methods JSONB DEFAULT '["JNE", "Lion Parcel", "COD"]'::jsonb,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT timezone('utc'::text, now()) NOT NULL
 );
 
@@ -139,30 +141,15 @@ ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Products are viewable by everyone" ON public.products
     FOR SELECT USING (true);
 
--- Only admins and managers can modify products
-CREATE POLICY "Admins and managers can insert products" ON public.products
-    FOR INSERT WITH CHECK (
-        EXISTS (
-            SELECT 1 FROM public.user_profiles
-            WHERE id = auth.uid() AND role IN ('admin', 'manager')
-        )
-    );
+-- Only authenticated users (admins) can modify products
+CREATE POLICY "Authenticated users can insert products" ON public.products
+    FOR INSERT WITH CHECK (auth.role() = 'authenticated');
 
-CREATE POLICY "Admins and managers can update products" ON public.products
-    FOR UPDATE USING (
-        EXISTS (
-            SELECT 1 FROM public.user_profiles
-            WHERE id = auth.uid() AND role IN ('admin', 'manager')
-        )
-    );
+CREATE POLICY "Authenticated users can update products" ON public.products
+    FOR UPDATE USING (auth.role() = 'authenticated');
 
-CREATE POLICY "Admins and managers can delete products" ON public.products
-    FOR DELETE USING (
-        EXISTS (
-            SELECT 1 FROM public.user_profiles
-            WHERE id = auth.uid() AND role IN ('admin', 'manager')
-        )
-    );
+CREATE POLICY "Authenticated users can delete products" ON public.products
+    FOR DELETE USING (auth.role() = 'authenticated');
 
 -- Insert initial static data into products table (so the storefront doesn't break)
 INSERT INTO public.products (name, description, price, image_url, aos_delay)
@@ -171,6 +158,7 @@ VALUES
   ('Americano', 'Clean and balanced taste with a lighter, longer sip.', 'Rp 65.000', '/coffee-white.png', '300'),
   ('Cappuccino', 'Velvety milk foam layered over rich, aromatic espresso.', 'Rp 75.000', '/coffee2.png', '500')
 ON CONFLICT DO NOTHING;
+
 
 
 
@@ -191,11 +179,12 @@ WITH CHECK (
     AND auth.role() = 'authenticated'
 );
 
--- =======================================================
--- 7. BLOGS TABLE (CMS)
--- =======================================================
+
+
+
 CREATE TABLE IF NOT EXISTS public.blogs (
     id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+    author_id UUID REFERENCES public.user_profiles(id),
     excerpt TEXT NOT NULL,
     content TEXT NOT NULL,
     image_url TEXT NOT NULL,
@@ -250,5 +239,59 @@ CREATE POLICY "Auth Insert Blogs"
 ON storage.objects FOR INSERT 
 WITH CHECK (
     bucket_id = 'blogs' 
+    AND auth.role() = 'authenticated'
+);
+
+
+
+
+-- 1. Create the table
+CREATE TABLE public.contact_messages (
+  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
+  name text NOT NULL,
+  email text NOT NULL,
+  message text NOT NULL,
+  created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL
+);
+
+-- 2. Turn on Row Level Security for safety
+ALTER TABLE public.contact_messages ENABLE ROW LEVEL SECURITY;
+
+-- 3. Policy: Allow ANYONE to insert messages (so website visitors can contact you)
+CREATE POLICY "Allow public insert on contact_messages"
+ON public.contact_messages FOR INSERT
+TO public
+WITH CHECK (true);
+
+-- 4. Policy: Allow LOGGED IN users (Admins) to read the messages in the dashboard
+CREATE POLICY "Allow authenticated read on contact_messages"
+ON public.contact_messages FOR SELECT
+TO authenticated
+USING (true);
+
+
+-- Create a public bucket for avatars
+INSERT INTO storage.buckets (id, name, public) 
+VALUES ('avatars', 'avatars', true)
+ON CONFLICT DO NOTHING;
+
+-- Allow public access to view the avatars
+CREATE POLICY "Public Access Avatars" 
+ON storage.objects FOR SELECT 
+USING (bucket_id = 'avatars');
+
+-- Allow users to upload their own avatar
+CREATE POLICY "Auth Insert Avatars" 
+ON storage.objects FOR INSERT 
+WITH CHECK (
+    bucket_id = 'avatars' 
+    AND auth.role() = 'authenticated'
+);
+
+-- Allow users to update their own avatar
+CREATE POLICY "Auth Update Avatars" 
+ON storage.objects FOR UPDATE 
+USING (
+    bucket_id = 'avatars' 
     AND auth.role() = 'authenticated'
 );

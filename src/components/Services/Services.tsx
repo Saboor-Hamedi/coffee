@@ -1,96 +1,77 @@
 "use client";
 
 import Image from "next/image";
-import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
-
-interface Product {
-  id: string;
-  name: string;
-  description: string;
-  price: string;
-  image_url: string;
-  aos_delay: string;
-}
-
 export function Services() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const fetchProducts = async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select("*")
-        .eq("is_available", true)
-        // Sort descending to show newest products first
-        .order("created_at", { ascending: false })
-        .limit(6);
-
-      if (!error && data) {
-        setProducts(data);
-      }
-      setLoading(false);
-    };
-
-    fetchProducts();
-    
-    const channel = supabase
-      .channel('services-products')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'products' }, () => {
-        fetchProducts();
-      })
-      .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, []);
+  const staticServices = [
+    {
+      id: "1",
+      name: "Ethically Sourced Beans",
+      description: "We partner directly with farmers across the globe to ensure every bean is sustainably grown and ethically harvested, bringing you the purest flavors.",
+      image_url: "/coffee2.png",
+      action: "Learn More"
+    },
+    {
+      id: "2",
+      name: "Expert Roasting",
+      description: "Our master roasters carefully monitor every batch to unlock the unique tasting notes of each origin, delivering a perfect cup every time.",
+      image_url: "/coffee2.png",
+      action: "See Process"
+    },
+    {
+      id: "3",
+      name: "Cozy Atmosphere",
+      description: "Experience our warm, inviting cafe spaces designed for both focused work sessions and relaxing catch-ups with friends.",
+      image_url: "/coffee2.png",
+      action: "Visit Us"
+    }
+  ];
 
   return (
     <>
       <span id="services" />
       <div className="py-10">
         <div className="container">
-          <div className="text-center mb-20">
-            <h1 className="text-4xl font-bold font-cursive text-gray-800">
-              Our Menu
-            </h1>
+          <div className="text-center mb-16">
+            <h2 className="text-4xl font-black text-[#4a3b32] mb-4" data-aos="fade-up">
+              Our Services
+            </h2>
+            <p className="text-[#5a3f31] max-w-2xl mx-auto font-medium" data-aos="fade-up" data-aos-delay="100">
+              More than just coffee. Discover what makes our cafe special.
+            </p>
           </div>
           
-          {loading ? (
-            <div className="flex justify-center items-center h-40">
-              <div className="w-10 h-10 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
-            </div>
-          ) : products.length === 0 ? (
-            <div className="text-center text-gray-500">No menu items available right now.</div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-10 md:gap-5 place-items-center">
-              {products.map((product) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
+            {staticServices.map((service, index) => (
                 <div
-                  key={product.id}
-                  className="rounded-2xl bg-white hover:bg-primary hover:text-white relative shadow-xl duration-500 group w-full max-w-[300px] animate-in fade-in zoom-in duration-500"
+                  key={service.id}
+                  data-aos="fade-up" 
+                  data-aos-delay={index * 100}
+                  className="bg-[#fdfbfb] rounded-2xl overflow-hidden shadow-lg border border-black/5 flex flex-col group hover:-translate-y-2 transition-transform duration-300 animate-in fade-in zoom-in"
                 >
-                  <div className="h-[122px] flex items-center justify-center">
+                  <div className="relative h-56 overflow-hidden bg-[#e0d6cb]/20">
+                    <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10 duration-300"></div>
                     <img
-                      src={product.image_url || "/coffee2.png"}
-                      alt={product.name}
-                      className="max-w-[200px] max-h-[122px] block mx-auto transform -translate-y-14 group-hover:scale-105 group-hover:rotate-6 duration-300 object-contain"
+                      src={service.image_url}
+                      alt={service.name}
+                      className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500"
                     />
                   </div>
-                  <div className="p-4 text-center">
-                    <h2 className="text-xl font-bold">{product.name}</h2>
-                    <p className="text-gray-500 group-hover:text-white duration-300 text-sm line-clamp-2 mt-1">
-                      {product.description}
+                  <div className="p-6 flex flex-col flex-1">
+                    <h3 className="text-[#3d261d] text-xl font-bold mb-3 line-clamp-2 leading-tight">
+                      {service.name}
+                    </h3>
+                    
+                    <p className="text-gray-500 text-sm mb-6 line-clamp-3 leading-relaxed flex-1">
+                      {service.description}
                     </p>
-                    <p className="text-lg font-bold text-primary group-hover:text-white mt-2">
-                      {product.price}
-                    </p>
+
+                    <button className="w-full py-2.5 bg-[#5a3f31]/10 hover:bg-[#5a3f31] text-[#5a3f31] hover:text-white rounded-xl font-bold text-sm transition-colors mt-auto">
+                      {service.action}
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
-          )}
         </div>
       </div>
     </>

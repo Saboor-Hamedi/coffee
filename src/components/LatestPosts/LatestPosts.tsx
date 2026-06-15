@@ -11,6 +11,12 @@ interface Blog {
   content: string;
   image_url: string;
   created_at: string;
+  author?: {
+    first_name: string | null;
+    last_name: string | null;
+    full_name?: string | null;
+    avatar_url: string | null;
+  } | null;
 }
 
 export const LatestPosts = memo(function LatestPosts() {
@@ -21,19 +27,18 @@ export const LatestPosts = memo(function LatestPosts() {
     async function fetchLatest() {
       const { data } = await supabase
         .from("blogs")
-        .select("id, excerpt, content, image_url, created_at")
+        .select("id, excerpt, content, image_url, created_at, author:user_profiles(first_name, last_name, full_name, avatar_url)")
         .order("created_at", { ascending: false })
-        .limit(3);
+        .limit(4);
 
       if (data) {
-        setPosts(data as Blog[]);
+        setPosts(data as unknown as Blog[]);
       }
       setLoading(false);
     }
     
     fetchLatest();
 
-    // Optional: Realtime subscription
     const channel = supabase
       .channel('latest-posts-blogs')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'blogs' }, () => {
@@ -54,14 +59,14 @@ export const LatestPosts = memo(function LatestPosts() {
     );
   }
 
-  if (posts.length === 0) return null; // Don't show the section if no blogs exist yet
+  if (posts.length === 0) return null;
 
   const stripMarkdown = (md: string) => {
     if (!md) return "";
     return md
-      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1') // Remove links
-      .replace(/[#_*~`>-]/g, '') // Remove basic markdown symbols
-      .replace(/\n/g, ' ') // Replace newlines with space
+      .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+      .replace(/[#_*~`>-]/g, '')
+      .replace(/\n/g, ' ')
       .trim();
   };
 
@@ -77,8 +82,19 @@ export const LatestPosts = memo(function LatestPosts() {
           </p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8 max-w-7xl mx-auto">
-          {posts.map((post, index) => (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-7xl mx-auto">
+          {posts.map((post, index) => {
+            const authorData = Array.isArray(post.author) ? post.author[0] : post.author;
+            let authorName = "Coffee Team";
+            if (authorData) {
+              if (authorData.first_name) {
+                authorName = `${authorData.first_name} ${authorData.last_name || ""}`.trim();
+              } else if (authorData.full_name) {
+                authorName = authorData.full_name;
+              }
+            }
+
+            return (
             <div 
               key={post.id} 
               data-aos="fade-up" 
@@ -88,15 +104,29 @@ export const LatestPosts = memo(function LatestPosts() {
               <div className="relative h-56 overflow-hidden">
                 <div className="absolute inset-0 bg-black/20 group-hover:bg-transparent transition-colors z-10 duration-300"></div>
                 <img 
-                  src={post.image_url} 
+                  src={post.image_url || "/coffee2.png"} 
                   alt="Blog post cover"
                   className="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-500" 
                 />
               </div>
               <div className="p-6 flex flex-col flex-1">
-                <div className="flex items-center gap-2 text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-2">
-                  <FaCalendarAlt />
-                  {new Date(post.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-200">
+                      {authorData?.avatar_url ? (
+                        <img src={authorData.avatar_url} alt="Author" className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full bg-[#5a3f31] flex items-center justify-center text-[10px] text-white font-bold">
+                          {authorName.charAt(0)}
+                        </div>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-bold text-gray-700">{authorName}</span>
+                  </div>
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold text-[#8c6b5d] uppercase tracking-wider">
+                    <FaCalendarAlt />
+                    {new Date(post.created_at).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
+                  </div>
                 </div>
                 
                 {/* Excerpt acting as title */}
@@ -111,14 +141,15 @@ export const LatestPosts = memo(function LatestPosts() {
 
                 <Link 
                   href={`/blog/${post.id}`}
-                  className="inline-flex items-center gap-2 text-[#5a3f31] font-bold text-sm group/link hover:text-[#3d261d] transition-colors mt-auto"
+                  className="w-full text-center py-2.5 bg-[#5a3f31]/10 hover:bg-[#5a3f31] text-[#5a3f31] hover:text-white rounded-xl font-bold text-sm transition-colors mt-auto inline-flex justify-center items-center gap-2 group/link"
                 >
                   Read Full Post
                   <FaArrowRight className="transform group-hover/link:translate-x-1 transition-transform" />
                 </Link>
               </div>
             </div>
-          ))}
+          );
+          })}
         </div>
       </div>
     </div>

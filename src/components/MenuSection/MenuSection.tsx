@@ -103,7 +103,7 @@ export function MenuSection() {
         ) : filteredItems.length === 0 ? (
           <div className="text-center text-gray-500 py-10">No products available.</div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 place-items-center max-w-[1000px] mx-auto">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 place-items-center max-w-[1200px] mx-auto">
             {filteredItems.map((item, index) => (
               <div
                 key={item.id}

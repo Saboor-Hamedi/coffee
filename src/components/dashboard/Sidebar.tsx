@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { SiCoffeescript } from "react-icons/si";
-import { FaInbox, FaCog, FaChartBar, FaUsers, FaTimes, FaMugHot } from "react-icons/fa";
+import { FaInbox, FaCog, FaChartBar, FaUsers, FaTimes, FaMugHot, FaEnvelope } from "react-icons/fa";
 
 interface SidebarProps {
   isOpen: boolean;
@@ -19,6 +19,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
     { name: "Blog Posts", href: "/admin/blog", icon: FaMugHot },
     { name: "Analytics", href: "/admin/analytics", icon: FaChartBar },
     { name: "Customers", href: "/admin/customers", icon: FaUsers },
+    { name: "Contacts", href: "/admin/contacts", icon: FaEnvelope },
     { name: "Settings", href: "/admin/settings", icon: FaCog },
   ];
 

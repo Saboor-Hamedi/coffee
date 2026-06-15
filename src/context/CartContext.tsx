@@ -74,8 +74,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
   const clearCart = () => setCartItems([]);
 
   const cartTotal = cartItems.reduce((acc, item) => {
-    // Extract numeric price from strings like "RS. 199"
-    const numericPrice = parseFloat(item.price.replace(/[^\d.]/g, ""));
+    // Extract numeric price from strings like "Rp 199.000"
+    const numericPrice = parseFloat(item.price.replace(/[^\d]/g, ""));
     return acc + (isNaN(numericPrice) ? 0 : numericPrice * item.quantity);
   }, 0);
 

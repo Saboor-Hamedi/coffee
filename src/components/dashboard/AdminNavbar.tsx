@@ -2,6 +2,7 @@
 
 import { Dropdown } from "./Dropdown";
 import { FaBars } from "react-icons/fa";
+import Link from "next/link";
 
 interface AdminNavbarProps {
   role: string;
@@ -20,7 +21,14 @@ export function AdminNavbar({ role, onToggleSidebar }: AdminNavbarProps) {
         </button>
       </div>
       
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-6">
+        <Link 
+          href="/" 
+          className="text-[13px] font-bold text-[#5a3f31] hover:text-[#8c6b5d] transition-colors"
+        >
+          Feed
+        </Link>
+        <div className="w-px h-5 bg-gray-200"></div>
         <Dropdown role={role} />
       </div>
     </div>

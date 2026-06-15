@@ -14,15 +14,18 @@ interface Product {
   price: string;
   image_url: string;
   aos_delay: string;
+  is_available: boolean;
+  shipping_methods: string[];
 }
 
 const productSchema = z.object({
   name: z.string().min(3, "Name must be at least 3 characters").max(50, "Name is too long"),
-  description: z.string().min(10, "Description must be at least 10 characters").max(150, "Description cannot exceed 150 characters"),
+  description: z.string().min(10, "Description must be at least 10 characters").max(200, "Description cannot exceed 200 characters"),
   price: z.string().min(2, "Price is required"),
-  image_url: z.string().url("Must be a valid image URL or uploaded file").or(z.literal("")),
+  image_url: z.string().optional(),
   aos_delay: z.string(),
   is_available: z.boolean(),
+  shipping_methods: z.array(z.string()).min(1, "Select at least one shipping method"),
 });
 
 type ProductFormData = z.infer<typeof productSchema>;
@@ -44,7 +47,8 @@ export const ProductsContent = memo(function ProductsContent() {
     price: "",
     image_url: "",
     aos_delay: "100",
-    is_available: true
+    is_available: true,
+    shipping_methods: ["JNE", "Lion Parcel", "COD"]
   });
   const [errors, setErrors] = useState<Partial<Record<keyof ProductFormData, string>>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -75,9 +79,17 @@ export const ProductsContent = memo(function ProductsContent() {
     fetchRole();
     fetchProducts();
     
-    if (window.innerWidth >= 1024) {
-      setIsSidebarOpen(true);
-    }
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setIsSidebarOpen(true);
+      } else if (window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
+    };
+
+    handleResize(); // Initial check
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, [fetchProducts]);
 
   const openAddModal = () => {
@@ -88,7 +100,8 @@ export const ProductsContent = memo(function ProductsContent() {
       price: "", 
       image_url: "", 
       aos_delay: "100",
-      is_available: true
+      is_available: true,
+      shipping_methods: ["JNE", "Lion Parcel", "COD"]
     });
     setErrors({});
     setIsModalOpen(true);
@@ -102,7 +115,8 @@ export const ProductsContent = memo(function ProductsContent() {
       price: product.price,
       image_url: product.image_url || "",
       aos_delay: product.aos_delay || "100",
-      is_available: product.is_available
+      is_available: product.is_available,
+      shipping_methods: product.shipping_methods || ["JNE", "Lion Parcel", "COD"]
     });
     setErrors({});
     setIsModalOpen(true);
@@ -262,9 +276,9 @@ export const ProductsContent = memo(function ProductsContent() {
 
       {/* Product Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb] shrink-0">
+        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb] shrink-0">
               <h3 className="text-lg font-bold text-[#3d261d]">
                 {editingProduct ? "Edit Product" : "Add New Product"}
               </h3>
@@ -276,8 +290,8 @@ export const ProductsContent = memo(function ProductsContent() {
               </button>
             </div>
             
-            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 flex flex-col">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
                 
                 {/* Left/Main Column: Text Details */}
                 <div className="lg:col-span-2 space-y-4">
@@ -299,13 +313,13 @@ export const ProductsContent = memo(function ProductsContent() {
                   <div>
                     <div className="flex justify-between items-end mb-1.5">
                       <label htmlFor="desc" className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Description</label>
-                      <span className={`text-[10px] font-bold ${(formData.description || "").length >= 150 ? "text-red-500" : "text-gray-400"}`}>
-                        {formData.description ? formData.description.length : 0} / 150 characters
+                      <span className={`text-[10px] font-bold ${(formData.description || "").length >= 200 ? "text-red-500" : "text-gray-400"}`}>
+                        {formData.description ? formData.description.length : 0} / 200 characters
                       </span>
                     </div>
                     <textarea 
                       id="desc"
-                      maxLength={150}
+                      maxLength={200}
                       value={formData.description}
                       onChange={(e) => {
                         setFormData({ ...formData, description: e.target.value });
@@ -317,7 +331,7 @@ export const ProductsContent = memo(function ProductsContent() {
                     {errors.description && <p className="text-red-500 text-xs mt-1">{errors.description}</p>}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-4">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5">Price</label>
                       <div className="relative">
@@ -350,10 +364,36 @@ export const ProductsContent = memo(function ProductsContent() {
                       </select>
                     </div>
                   </div>
+
+                  <div className="pt-2">
+                    <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-2">Allowed Delivery Options</label>
+                    <div className="flex flex-wrap gap-3">
+                      {['JNE', 'Lion Parcel', 'COD'].map(method => (
+                        <label key={method} className="flex items-center gap-2 cursor-pointer bg-gray-50 px-3 py-2 border border-gray-200 rounded-xl hover:bg-gray-100 transition-colors">
+                          <input 
+                            type="checkbox" 
+                            className="text-[#5a3f31] focus:ring-[#5a3f31] rounded"
+                            checked={formData.shipping_methods.includes(method)}
+                            onChange={(e) => {
+                              const newMethods = e.target.checked 
+                                ? [...formData.shipping_methods, method]
+                                : formData.shipping_methods.filter(m => m !== method);
+                              setFormData({ ...formData, shipping_methods: newMethods });
+                              if (errors.shipping_methods && newMethods.length > 0) {
+                                setErrors({ ...errors, shipping_methods: undefined });
+                              }
+                            }}
+                          />
+                          <span className="text-[13px] font-medium text-gray-700">{method}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {errors.shipping_methods && <p className="text-red-500 text-xs mt-1">{errors.shipping_methods}</p>}
+                  </div>
                 </div>
 
                 {/* Right Column: Image */}
-                <div className="flex flex-col h-full lg:border-l lg:border-gray-100 lg:pl-8 mt-6 lg:mt-0">
+                <div className="flex flex-col h-full lg:border-l lg:border-gray-100 lg:pl-8 mt-2 lg:mt-0">
                   <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <FaImage /> Image Options
                   </label>
@@ -428,22 +468,22 @@ export const ProductsContent = memo(function ProductsContent() {
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-6 mt-6 border-t border-gray-100 flex justify-end gap-3 mt-auto">
+              <div className="pt-4 sm:pt-6 mt-4 sm:mt-6 border-t border-gray-100 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 mt-auto">
                 <button 
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-sm transition-colors"
+                  className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-xs sm:text-sm transition-colors"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit"
-                  disabled={isSubmitting || (formData.description || "").length > 150}
-                  className="px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
+                  disabled={isSubmitting || (formData.description || "").length > 200}
+                  className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-xs sm:text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <div className="w-3 h-3 sm:w-4 sm:h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                       Saving...
                     </>
                   ) : "Save Product"}

@@ -14,6 +14,7 @@ interface SupabaseOrder {
   shipping_address: string;
   courier: string;
   total_amount: number;
+  payment_method: string;
   payment_status: string;
   items: Array<{ name: string; quantity: number }>;
   created_at: string;
@@ -121,10 +122,33 @@ export function DashboardContent() {
     };
   }, [fetchOrders]);
 
-  useEffect(() => {
-    if (window.innerWidth >= 1024) {
-      setIsSidebarOpen(true);
+  const handleApprovePayment = async (orderId: string) => {
+    if (!confirm("Are you sure you want to mark this order as Paid?")) return;
+    
+    const { error } = await supabase
+      .from('orders')
+      .update({ payment_status: 'Paid' })
+      .eq('id', orderId);
+
+    if (!error) {
+      fetchOrders();
+    } else {
+      alert("Failed to update order status.");
     }
+  };
+
+  useEffect(() => {
+    const handleResize = () => {
+      if (window.innerWidth >= 1024) {
+        setIsSidebarOpen(true);
+      } else if (window.innerWidth < 768) {
+        setIsSidebarOpen(false);
+      }
+    };
+
+    handleResize(); // Initial check
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
   }, []);
 
   if (loading && role === "Loading...") {
@@ -166,7 +190,7 @@ export function DashboardContent() {
                 <div>
                   <p className="text-[10px] lg:text-xs font-bold text-[#8c6b5d] uppercase tracking-wider mb-1">Paid Revenue</p>
                   <h3 className="text-2xl lg:text-3xl font-black text-[#3d261d] tracking-tight">
-                    RS. {revenue.toLocaleString()}
+                    Rp {revenue.toLocaleString('id-ID')}
                   </h3>
                 </div>
               </div>
@@ -227,12 +251,13 @@ export function DashboardContent() {
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Items</th>
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap text-right sm:text-left">Total</th>
                       <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right">Status</th>
+                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-center">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-black/5">
                     {loading ? (
                       <tr>
-                        <td colSpan={6} className="p-12 text-center">
+                        <td colSpan={7} className="p-12 text-center">
                           <div className="inline-flex items-center gap-3 text-sm font-semibold text-[#8c6b5d]">
                             <div className="w-4 h-4 border-2 border-[#8c6b5d] border-t-transparent rounded-full animate-spin"></div>
                             Loading orders...
@@ -241,7 +266,7 @@ export function DashboardContent() {
                       </tr>
                     ) : orders.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-12 text-center text-sm font-medium text-[#8c6b5d]">
+                        <td colSpan={7} className="p-12 text-center text-sm font-medium text-[#8c6b5d]">
                           No orders found matching your criteria.
                         </td>
                       </tr>
@@ -261,7 +286,7 @@ export function DashboardContent() {
                               {order.shipping_address}
                             </div>
                             <div className="inline-block mt-1 px-1.5 py-0.5 bg-gray-100 rounded text-[9px] font-bold text-gray-600 uppercase tracking-wider">
-                              {order.courier}
+                              {order.payment_method === 'COD' ? `${order.courier} (COD)` : order.courier}
                             </div>
                           </td>
                           <td className="px-5 py-4 lg:px-6 hidden sm:table-cell">
@@ -270,19 +295,29 @@ export function DashboardContent() {
                             </div>
                           </td>
                           <td className="px-5 py-4 lg:px-6 text-[12px] lg:text-[13px] font-black text-[#3d261d] tracking-tight text-right sm:text-left">
-                            RS. {order.total_amount.toLocaleString()}
+                            Rp {order.total_amount.toLocaleString('id-ID')}
                           </td>
                           <td className="px-5 py-4 lg:px-6 text-right">
-                            <span className={`inline-flex items-center px-1.5 py-0.5 rounded-full text-[8px] lg:text-[9px] font-extrabold uppercase tracking-widest shadow-sm ${
-                              order.payment_status === "Awaiting Payment" ? "bg-[#fff7ed] text-[#ea580c] shadow-[#ea580c]/10" :
-                              order.payment_status === "Paid" ? "bg-[#f0fdf4] text-[#16a34a] shadow-[#16a34a]/10" : "bg-gray-50 text-gray-600"
+                            <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                              order.payment_status === "Awaiting Payment" ? "bg-orange-50 text-orange-600 border-orange-200" :
+                              order.payment_status === "Paid" ? "bg-green-50 text-green-600 border-green-200" : 
+                              order.payment_status === "Pending (COD)" ? "bg-blue-50 text-blue-600 border-blue-200" :
+                              "bg-gray-50 text-gray-600 border-gray-200"
                             }`}>
-                              <span className={`w-1 h-1 rounded-full mr-1 ${
-                                order.payment_status === "Awaiting Payment" ? "bg-[#ea580c] animate-pulse" :
-                                order.payment_status === "Paid" ? "bg-[#16a34a]" : "bg-gray-400"
-                              }`}></span>
-                              {order.payment_status === "Awaiting Payment" ? "Pending" : order.payment_status}
+                              {order.payment_status === "Awaiting Payment" ? "Pending" : 
+                               order.payment_status === "Pending (COD)" ? "Pending" : 
+                               order.payment_status}
                             </span>
+                          </td>
+                          <td className="px-5 py-4 lg:px-6 text-center">
+                            {order.payment_status !== 'Paid' && (
+                              <button 
+                                onClick={() => handleApprovePayment(order.id)}
+                                className="inline-flex items-center justify-center bg-green-50 text-green-600 hover:bg-green-100 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors border border-green-200"
+                              >
+                                Approve
+                              </button>
+                            )}
                           </td>
                         </tr>
                       ))

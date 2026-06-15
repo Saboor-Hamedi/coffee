@@ -107,7 +107,7 @@ export default function LoginPage() {
               <input type="checkbox" className="rounded text-[#5a3411] focus:ring-[#5a3411]" />
               <span className="text-sm text-[#8c6b5d] whitespace-nowrap">Remember me</span>
             </label>
-            <Link href="#" className="text-sm text-[#684120] font-medium hover:underline self-start sm:self-auto">Forgot password?</Link>
+            <Link href="/forgot-password" className="text-sm text-[#684120] font-medium hover:underline self-start sm:self-auto">Forgot password?</Link>
           </div>
 
           <button 

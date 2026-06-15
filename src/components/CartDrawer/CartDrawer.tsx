@@ -22,7 +22,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
     cartItems.forEach((item) => {
       message += `- ${item.quantity}x ${item.name} (${item.price})\n`;
     });
-    message += `\n*Total: RS. ${cartTotal.toFixed(2)}*\n\nPlease confirm my order.`;
+    message += `\n*Total: Rp ${cartTotal.toLocaleString('id-ID')}*\n\nPlease confirm my order.`;
     return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(message)}`;
   };
 
@@ -100,7 +100,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
             <div className="space-y-2 mb-4">
               <div className="flex justify-between text-xs text-gray-500">
                 <span>Subtotal</span>
-                <span className="font-semibold text-gray-900">RS. {cartTotal.toFixed(2)}</span>
+                <span className="font-semibold text-gray-900">Rp {cartTotal.toLocaleString('id-ID')}</span>
               </div>
               <div className="flex justify-between text-xs text-gray-500">
                 <span>Shipping</span>
@@ -108,7 +108,7 @@ export function CartDrawer({ isOpen, onClose }: CartDrawerProps) {
               </div>
               <div className="flex items-center justify-between pt-3 border-t border-gray-200">
                 <span className="text-sm font-bold text-gray-900">Estimated Total</span>
-                <span className="text-lg font-bold text-gray-900">RS. {cartTotal.toFixed(2)}</span>
+                <span className="text-lg font-bold text-gray-900">Rp {cartTotal.toLocaleString('id-ID')}</span>
               </div>
             </div>
             

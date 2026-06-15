@@ -21,7 +21,7 @@ interface BlogsContentProps {
 const blogSchema = z.object({
   excerpt: z.string().min(10, "Excerpt must be at least 10 characters").max(150, "Excerpt cannot exceed 150 characters"),
   content: z.string().min(50, "Blog content must be at least 50 characters"),
-  image_url: z.string().url("Must be a valid image URL or uploaded file"),
+  image_url: z.string().optional(),
 });
 
 type BlogFormData = z.infer<typeof blogSchema>;
@@ -124,10 +124,18 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
     setErrors({});
     setIsSubmitting(true);
 
+    const { data: { session } } = await supabase.auth.getSession();
+    const currentUserId = session?.user?.id;
+
     if (editingBlog) {
-      await supabase.from("blogs").update(formData).eq("id", editingBlog.id);
+      await supabase.from("blogs").update({
+        ...formData,
+        ...(currentUserId ? { author_id: currentUserId } : {})
+      }).eq("id", editingBlog.id);
     } else {
-      await supabase.from("blogs").insert([formData]);
+      if (currentUserId) {
+        await supabase.from("blogs").insert([{ ...formData, author_id: currentUserId }]);
+      }
     }
 
     setIsSubmitting(false);
@@ -227,9 +235,9 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
 
       {/* Blog Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-4 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
-            <div className="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb] shrink-0">
+        <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
+            <div className="px-4 sm:px-6 py-3 sm:py-4 border-b border-gray-100 flex items-center justify-between bg-[#fdfbfb] shrink-0">
               <h3 className="text-lg font-bold text-[#3d261d]">
                 {editingBlog ? "Edit Blog Post" : "Create New Post"}
               </h3>
@@ -241,8 +249,8 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
               </button>
             </div>
             
-            <form onSubmit={handleSubmit} className="p-6 overflow-y-auto flex-1 flex flex-col">
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <form onSubmit={handleSubmit} className="p-4 sm:p-6 overflow-y-auto flex-1 flex flex-col">
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
                 
                 {/* Left/Main Column: Text Details */}
                 <div className="lg:col-span-2 space-y-4">
@@ -283,8 +291,8 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
                   </div>
                 </div>
 
-                {/* Right Column: Image & Meta */}
-                <div className="flex flex-col h-full lg:border-l lg:border-gray-100 lg:pl-8">
+                {/* Right Column: Image */}
+                <div className="flex flex-col h-full lg:border-l lg:border-gray-100 lg:pl-8 mt-2 lg:mt-0">
                   <label className="block text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider mb-1.5 flex items-center gap-1.5">
                     <FaImage /> Cover Image
                   </label>
@@ -359,25 +367,25 @@ export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentPro
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-6 mt-6 border-t border-gray-100 flex justify-end gap-3 mt-auto">
+              <div className="pt-4 sm:pt-6 mt-4 sm:mt-6 border-t border-gray-100 flex flex-col-reverse sm:flex-row justify-end gap-2 sm:gap-3 mt-auto">
                 <button 
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-6 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-sm transition-colors"
+                  className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-bold text-xs sm:text-sm transition-colors"
                 >
                   Cancel
                 </button>
                 <button 
                   type="submit"
-                  disabled={isSubmitting || formData.excerpt.length > 150}
-                  className="px-6 py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-sm transition-colors disabled:opacity-50 flex items-center gap-2"
+                  disabled={isSubmitting || !!errors.excerpt || !!errors.content}
+                  className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-2.5 bg-[#5a3f31] hover:bg-[#3d261d] text-white rounded-xl font-bold text-xs sm:text-sm transition-colors disabled:opacity-50 flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                      <div className="w-3 h-3 sm:w-4 sm:h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
                       Saving...
                     </>
-                  ) : "Publish Post"}
+                  ) : "Save Post"}
                 </button>
               </div>
             </form>

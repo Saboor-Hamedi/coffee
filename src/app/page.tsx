@@ -32,23 +32,15 @@ export default function HomePage() {
   return (
     <div className="bg-[#ccbdab] overflow-x-hidden">
       <Hero />
+      <LatestPosts />
       <div id="menu">
-        <Categories />
         <MenuSection />
       </div>
       <div id="about">
         <PromoBanner />
         <Services />
       </div>
-      <LatestPosts />
       <div id="contact">
-        <AppStore />
-      </div>
-      <div id="gallery" className="bg-[#f3eef0]">
-        <Gallery />
-      </div>
-      <div id="contact">
-        <Newsletter />
         <Contact />
       </div>
       <Footer />

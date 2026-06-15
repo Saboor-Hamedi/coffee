@@ -14,7 +14,6 @@ export function Navbar() {
   const navLinks = [
     { name: "Home", href: "/#home", section: "home" },
     { name: "Menu", href: "/#menu", section: "menu" },
-    { name: "About", href: "/#about", section: "about" },
     { name: "Blog", href: "/#blog", section: "blog" },
     { name: "Contact", href: "/#contact", section: "contact" },
   ];
@@ -24,12 +23,13 @@ export function Navbar() {
   const { isCartOpen, setIsCartOpen, cartCount } = useCart();
   const [user, setUser] = useState<any>(null);
   const [role, setRole] = useState<string>("customer");
+  const [userName, setUserName] = useState<string>("");
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [authLoaded, setAuthLoaded] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
 
   useEffect(() => {
-    // Check active session
     const fetchSession = async () => {
       const { data: { session } } = await supabase.auth.getSession();
       setUser(session?.user || null);
@@ -42,7 +42,6 @@ export function Navbar() {
 
     fetchSession();
 
-    // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, session) => {
       setUser(session?.user || null);
       if (session?.user) {
@@ -71,16 +70,16 @@ export function Navbar() {
           current = section;
         }
       }
-      if (current && current !== activeSection) {
-        setActiveSection(current);
+      if (current) {
+        setActiveSection(prev => prev !== current ? current : prev);
       } else if (window.scrollY < 100) {
-        setActiveSection("home");
+        setActiveSection(prev => prev !== "home" ? "home" : prev);
       }
     };
     window.addEventListener("scroll", handleScroll);
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
-  }, [activeSection, pathname]);
+  }, [pathname]);
 
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, link: typeof navLinks[0]) => {
     e.preventDefault();
@@ -163,7 +162,7 @@ export function Navbar() {
             ) : user ? (
               <div className="flex items-center gap-3">
                 {(role === "admin" || role === "manager") && (
-                  <Link href="/admin/dashboard" className="text-[14px] font-bold text-[#684120] hover:underline">
+                  <Link href="/admin/dashboard" className="text-[14px] font-bold text-[#684120] hover:underline whitespace-nowrap">
                     Dashboard
                   </Link>
                 )}
@@ -226,7 +225,7 @@ export function Navbar() {
                 ) : user ? (
                   <div className="flex items-center gap-3">
                     {(role === "admin" || role === "manager") && (
-                      <Link href="/admin/dashboard" onClick={() => setMobileMenuOpen(false)} className="text-[15px] font-bold text-[#684120]">
+                      <Link href="/admin/dashboard" onClick={() => setMobileMenuOpen(false)} className="text-[14px] font-bold text-[#684120]">
                         Dashboard
                       </Link>
                     )}
