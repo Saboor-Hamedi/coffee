@@ -222,11 +222,11 @@ export default function Checkout() {
       window.snap.pay(data.token, {
         onSuccess: function (result: any) {
           clearCart();
-          router.push(`/checkout/success?orderId=${orderId}`);
+          setTimeout(() => router.push(`/checkout/success?orderId=${orderId}`), 300);
         },
         onPending: function (result: any) {
           clearCart();
-          router.push(`/checkout/success?orderId=${orderId}`);
+          setTimeout(() => router.push(`/checkout/success?orderId=${orderId}`), 300);
         },
         onError: function (result: any) {
           showAlert("Payment Failed", "Your payment failed or could not be processed. Please try again.", true);
@@ -490,7 +490,6 @@ export default function Checkout() {
         }}
         onCancel={() => {
           setAlertConfig(prev => ({ ...prev, isOpen: false }));
-          if (alertConfig.onConfirm) alertConfig.onConfirm();
         }}
       />
     </>

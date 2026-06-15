@@ -1,10 +1,9 @@
 "use client";
 
 import { useEffect, useState, useCallback, memo } from "react";
+import { useDashboardContext } from "@/components/dashboard/DashboardProvider";
 import { supabase } from "@/lib/supabase";
 import { FaPlus, FaEdit, FaTrash, FaCoffee, FaImage } from "react-icons/fa";
-import { Sidebar } from "@/components/dashboard/Sidebar";
-import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
 import { z } from "zod";
 
 interface Product {
@@ -31,10 +30,9 @@ const productSchema = z.object({
 type ProductFormData = z.infer<typeof productSchema>;
 
 export const ProductsContent = memo(function ProductsContent() {
-  const [products, setProducts] = useState<Product[]>([]);
-  const [role, setRole] = useState("Loading...");
+  const { role } = useDashboardContext();
   const [loading, setLoading] = useState(true);
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [products, setProducts] = useState<Product[]>([]);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -67,29 +65,7 @@ export const ProductsContent = memo(function ProductsContent() {
   }, []);
 
   useEffect(() => {
-    async function fetchRole() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) return;
-
-      const { data: profile } = await supabase.from('user_profiles').select('role').eq('id', session.user.id).single();
-      if (profile) {
-        setRole(profile.role.charAt(0).toUpperCase() + profile.role.slice(1));
-      }
-    }
-    fetchRole();
     fetchProducts();
-    
-    const handleResize = () => {
-      if (window.innerWidth >= 1024) {
-        setIsSidebarOpen(true);
-      } else if (window.innerWidth < 768) {
-        setIsSidebarOpen(false);
-      }
-    };
-
-    handleResize(); // Initial check
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
   }, [fetchProducts]);
 
   const openAddModal = () => {
@@ -164,14 +140,8 @@ export const ProductsContent = memo(function ProductsContent() {
   }
 
   return (
-    <div className="min-h-screen bg-[#fdfbfb] flex selection:bg-[#5a3f31] selection:text-white">
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-      
-      <div className={`flex-1 flex flex-col h-screen overflow-hidden transition-all duration-300 ease-in-out ${isSidebarOpen ? "lg:ml-64" : "ml-0"}`}>
-        <AdminNavbar role={role} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
-        
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-6xl mx-auto space-y-6">
+    <>
+      <div className="max-w-6xl mx-auto space-y-6">
             
             {/* Header Area */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -271,10 +241,7 @@ export const ProductsContent = memo(function ProductsContent() {
               </div>
             </div>
           </div>
-        </main>
-      </div>
-
-      {/* Product Modal */}
+      {/* Add/Edit Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/60 z-[100] flex items-center justify-center p-2 sm:p-4 backdrop-blur-sm">
           <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[95vh] sm:max-h-[90vh] flex flex-col overflow-hidden shadow-2xl animate-in fade-in zoom-in-95 duration-200">
@@ -493,6 +460,6 @@ export const ProductsContent = memo(function ProductsContent() {
           </div>
         </div>
       )}
-    </div>
+    </>
   );
 });

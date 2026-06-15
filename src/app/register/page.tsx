@@ -97,6 +97,8 @@ export default function RegisterPage() {
             <input 
               type="email" 
               required
+              autoComplete="email"
+              suppressHydrationWarning
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl bg-[#fdfbfb] border border-gray-200 focus:outline-none focus:border-[#684120] focus:ring-4 focus:ring-[#684120]/10 transition-all duration-300 text-sm"
@@ -109,6 +111,8 @@ export default function RegisterPage() {
               <input 
                 type={showPassword ? "text" : "password"} 
                 required
+                autoComplete="new-password"
+                suppressHydrationWarning
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-[#fdfbfb] border border-gray-200 focus:outline-none focus:border-[#684120] focus:ring-4 focus:ring-[#684120]/10 transition-all duration-300 text-sm pr-10"

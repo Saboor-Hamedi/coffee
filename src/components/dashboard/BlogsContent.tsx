@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, memo } from "react";
+import { useDashboardContext } from "@/components/dashboard/DashboardProvider";
 import { supabase } from "@/lib/supabase";
 import { FaPlus, FaEdit, FaTrash, FaImage, FaNewspaper } from "react-icons/fa";
 import { z } from "zod";
@@ -14,10 +15,6 @@ interface Blog {
   created_at: string;
 }
 
-interface BlogsContentProps {
-  role: string;
-}
-
 const blogSchema = z.object({
   excerpt: z.string().min(10, "Excerpt must be at least 10 characters").max(150, "Excerpt cannot exceed 150 characters"),
   content: z.string().min(50, "Blog content must be at least 50 characters"),
@@ -26,7 +23,8 @@ const blogSchema = z.object({
 
 type BlogFormData = z.infer<typeof blogSchema>;
 
-export const BlogsContent = memo(function BlogsContent({ role }: BlogsContentProps) {
+export const BlogsContent = memo(function BlogsContent() {
+  const { role } = useDashboardContext();
   const [blogs, setBlogs] = useState<Blog[]>([]);
   const [loading, setLoading] = useState(true);
   const searchParams = useSearchParams();

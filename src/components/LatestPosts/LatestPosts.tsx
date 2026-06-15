@@ -114,7 +114,7 @@ export const LatestPosts = memo(function LatestPosts() {
                   <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full overflow-hidden bg-gray-200">
                       {authorData?.avatar_url ? (
-                        <img src={authorData.avatar_url} alt="Author" className="w-full h-full object-cover" />
+                        <img src={authorData.avatar_url} alt="Author" className="w-full h-full object-contain" />
                       ) : (
                         <div className="w-full h-full bg-[#5a3f31] flex items-center justify-center text-[10px] text-white font-bold">
                           {authorName.charAt(0)}

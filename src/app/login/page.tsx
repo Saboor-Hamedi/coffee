@@ -32,22 +32,14 @@ export default function LoginPage() {
 
     if (data.user) {
       setMessage({ text: "Welcome back!", type: "success" });
-      
-      console.log("Logged in user:", data.user.id);
-      
-      // Check user role, redirect accordingly
-      const { data: profile, error: profileError } = await supabase
+      const { data: profile } = await supabase
         .from('user_profiles')
         .select('role')
         .eq('id', data.user.id)
         .single();
-        
-      console.log("Profile fetched:", profile);
-      console.log("Profile error (if any):", profileError);
-        
       setTimeout(() => {
         router.push("/dashboard");
-      }, 1000);
+      }, 800);
     }
   };
 
@@ -68,9 +60,11 @@ export default function LoginPage() {
         <form onSubmit={handleLogin} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-[#5a3411] mb-1 transition-colors group-focus-within:text-[#684120]">Email</label>
-            <input 
+          <input 
               type="email" 
               required
+              autoComplete="email"
+              suppressHydrationWarning
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-2.5 rounded-xl bg-[#fdfbfb] border border-gray-200 focus:outline-none focus:border-[#684120] focus:ring-4 focus:ring-[#684120]/10 transition-all duration-300 text-sm"
@@ -83,6 +77,8 @@ export default function LoginPage() {
               <input 
                 type={showPassword ? "text" : "password"} 
                 required
+                autoComplete="current-password"
+                suppressHydrationWarning
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="w-full px-4 py-2.5 rounded-xl bg-[#fdfbfb] border border-gray-200 focus:outline-none focus:border-[#684120] focus:ring-4 focus:ring-[#684120]/10 transition-all duration-300 text-sm pr-10"

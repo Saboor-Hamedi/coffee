@@ -70,7 +70,7 @@ export function Dropdown({ role }: DropdownProps) {
       >
         <div className="w-8 h-8 rounded-full overflow-hidden bg-[#5a3f31]/10 border border-[#5a3f31]/20 flex items-center justify-center text-[11px] font-black text-[#5a3f31] uppercase shadow-sm">
           {avatarUrl ? (
-            <img src={avatarUrl} alt="Avatar" className="w-full h-full object-cover" />
+            <img src={avatarUrl} alt="Avatar" className="w-full h-full object-contain" />
           ) : (
             userName.charAt(0)
           )}

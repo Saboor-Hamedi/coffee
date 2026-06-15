@@ -134,7 +134,7 @@ export default function BlogPostPage() {
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-full overflow-hidden bg-gray-200 border border-gray-100 shrink-0">
                     {authorData?.avatar_url ? (
-                      <img src={authorData.avatar_url} alt="Author" className="w-full h-full object-cover" />
+                      <img src={authorData.avatar_url} alt="Author" className="w-full h-full object-contain" />
                     ) : (
                       <div className="w-full h-full bg-[#5a3f31] flex items-center justify-center text-[14px] text-white font-bold">
                         {authorName.charAt(0)}

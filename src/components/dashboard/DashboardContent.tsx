@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import { useDashboardContext } from "@/components/dashboard/DashboardProvider";
 import { supabase } from "@/lib/supabase";
 import { FaSearch, FaBoxOpen, FaDollarSign } from "react-icons/fa";
 import { Pagination } from "@/components/dashboard/Pagination";
-import { Sidebar } from "@/components/dashboard/Sidebar";
-import { AdminNavbar } from "@/components/dashboard/AdminNavbar";
 import { ConfirmModal } from "@/components/ui/ConfirmModal";
 
 interface SupabaseOrder {
@@ -22,14 +21,16 @@ interface SupabaseOrder {
 }
 
 export function DashboardContent() {
+  const { role, loading: dashLoading } = useDashboardContext();
   const [orders, setOrders] = useState<SupabaseOrder[]>([]);
   const [totalOrders, setTotalOrders] = useState(0);
   const [revenue, setRevenue] = useState(0);
-  const [role, setRole] = useState("Loading...");
   const [loading, setLoading] = useState(true);
+  const mountedRef = useRef(true);
+  const isFetchingRef = useRef(false);
+  const hasActionableOrders = role !== 'Customer' && orders.some(o => o.payment_status !== 'Paid');
   
   // UI State
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [confirmModalState, setConfirmModalState] = useState<{
     isOpen: boolean;
     orderId: string | null;
@@ -55,6 +56,8 @@ export function DashboardContent() {
   }, [localSearchQuery]);
 
   const fetchOrders = useCallback(async () => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     const from = (page - 1) * itemsPerPage;
     const to = from + itemsPerPage - 1;
 
@@ -68,10 +71,14 @@ export function DashboardContent() {
       query = supabase.from("orders").select("*", { count: "exact" });
     }
 
-    if (statusFilter !== "All") {
+    // if (statusFilter !== "All") {
+    //   query = query.eq("payment_status", statusFilter);
+    // }
+    if (statusFilter === "All"){
+      query = query.neq("payment_status", "Paid");
+    }else{
       query = query.eq("payment_status", statusFilter);
     }
-
     if (sortBy === "Date (Newest)") {
       query = query.order("created_at", { ascending: false });
     } else if (sortBy === "Date (Oldest)") {
@@ -84,35 +91,23 @@ export function DashboardContent() {
 
     const { data, count } = await query.range(from, to);
 
-    if (data) {
+    if (data && mountedRef.current) {
       setOrders(data as SupabaseOrder[]);
       setTotalOrders(count || 0);
     }
     
     const { data: revData } = await supabase.from("orders").select("total_amount").eq("payment_status", "Paid");
-    if (revData) {
+    if (revData && mountedRef.current) {
       const totalRev = revData.reduce((acc, curr) => acc + curr.total_amount, 0);
       setRevenue(totalRev);
     }
     
-    setLoading(false);
+    if (mountedRef.current) setLoading(false);
+    isFetchingRef.current = false;
   }, [page, statusFilter, sortBy, searchQuery]);
 
   useEffect(() => {
-    async function fetchRole() {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session?.user) return;
-
-      const { data: profile } = await supabase.from('user_profiles').select('role').eq('id', session.user.id).single();
-      if (profile) {
-        setRole(profile.role.charAt(0).toUpperCase() + profile.role.slice(1));
-      }
-    }
-    
-    fetchRole();
-  }, []);
-
-  useEffect(() => {
+    mountedRef.current = true;
     fetchOrders();
 
     const channel = supabase
@@ -123,6 +118,7 @@ export function DashboardContent() {
       .subscribe();
 
     return () => {
+      mountedRef.current = false;
       supabase.removeChannel(channel);
     };
   }, [fetchOrders]);
@@ -140,33 +136,13 @@ export function DashboardContent() {
     }
   };
 
-  useEffect(() => {
-    const handleResize = () => {
-      if (window.innerWidth >= 1024) {
-        setIsSidebarOpen(true);
-      } else if (window.innerWidth < 768) {
-        setIsSidebarOpen(false);
-      }
-    };
-
-    handleResize(); // Initial check
-    window.addEventListener("resize", handleResize);
-    return () => window.removeEventListener("resize", handleResize);
-  }, []);
-
   if (loading && role === "Loading...") {
     return <div className="min-h-screen bg-[#fdfbfb] flex items-center justify-center font-bold text-[#8c6b5d]">Loading Dashboard...</div>;
   }
 
   return (
-    <div className="min-h-screen bg-[#fdfbfb] flex selection:bg-[#5a3f31] selection:text-white">
-      <Sidebar isOpen={isSidebarOpen} onClose={() => setIsSidebarOpen(false)} />
-      
-      <div className={`flex-1 flex flex-col h-screen overflow-hidden transition-all duration-300 ease-in-out ${isSidebarOpen ? "lg:ml-64" : "ml-0"}`}>
-        <AdminNavbar role={role} onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)} />
-        
-        <main className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-          <div className="max-w-6xl mx-auto space-y-6">
+    <>
+      <div className="max-w-6xl mx-auto space-y-6">
             
             {/* Header Area */}
             <div>
@@ -249,24 +225,24 @@ export function DashboardContent() {
             )}
 
             {/* Orders Table Container */}
-            <div className="bg-white rounded-2xl border border-black/5 shadow-sm overflow-hidden flex flex-col">
+            <div className="bg-white rounded-md border border-black/5 shadow-sm overflow-hidden flex flex-col">
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm border-collapse">
                   <thead>
                     <tr className="bg-[#fdfbfb] border-b border-black/5">
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Order ID</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Customer</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider hidden md:table-cell">Shipping</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap hidden sm:table-cell">Items</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right sm:text-left">Total</th>
-                      <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right">Status</th>
-                      {role !== 'Customer' && <th className="px-5 py-3 lg:px-6 lg:py-4 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-center">Action</th>}
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Order ID</th>
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider">Customer</th>
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider hidden md:table-cell">Shipping</th>
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider whitespace-nowrap hidden max-w-[100px]">Items</th>
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right sm:text-left">Total</th>
+                      <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-right">Status</th>
+                      {hasActionableOrders && <th className="px-3 py-3 lg:px-4 lg:py-3 text-[10px] lg:text-[11px] font-bold text-[#8c6b5d] uppercase tracking-wider text-center">Action</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-black/5">
                     {loading ? (
                       <tr>
-                        <td colSpan={7} className="p-12 text-center">
+                        <td colSpan={hasActionableOrders ? 7 : 6} className="p-12 text-center">
                           <div className="inline-flex items-center gap-3 text-sm font-semibold text-[#8c6b5d]">
                             <div className="w-4 h-4 border-2 border-[#8c6b5d] border-t-transparent rounded-full animate-spin"></div>
                             Loading orders...
@@ -275,22 +251,22 @@ export function DashboardContent() {
                       </tr>
                     ) : orders.length === 0 ? (
                       <tr>
-                        <td colSpan={7} className="p-12 text-center text-sm font-medium text-[#8c6b5d]">
+                        <td colSpan={hasActionableOrders ? 7 : 6} className="p-12 text-center text-sm font-medium text-[#8c6b5d]">
                           No orders found matching your criteria.
                         </td>
                       </tr>
                     ) : (
                       orders.map((order) => (
                         <tr key={order.id} className="hover:bg-[#fdfbfb] transition-colors group">
-                          <td className="px-5 py-4 lg:px-6">
+                          <td className="px-3 py-4 lg:px-4">
                             <div className="font-mono text-[11px] lg:text-xs font-bold text-[#3d261d] uppercase">{order.id.slice(0, 8)}</div>
                             <div className="text-[10px] lg:text-[11px] font-medium text-gray-400 mt-0.5">{new Date(order.created_at).toLocaleDateString()}</div>
                           </td>
-                          <td className="px-5 py-4 lg:px-6">
+                          <td className="px-3 py-4 lg:px-4">
                             <div className="text-[12px] lg:text-[13px] font-bold text-[#3d261d]">{order.customer_name}</div>
                             <div className="text-[10px] lg:text-[11px] font-medium text-gray-500 mt-0.5 font-mono">{order.customer_phone}</div>
                           </td>
-                          <td className="px-5 py-4 lg:px-6 max-w-[180px] lg:max-w-[200px] hidden md:table-cell">
+                          <td className="px-3 py-4 lg:px-4 max-w-[180px] lg:max-w-[200px] hidden md:table-cell">
                             <div className="text-[11px] lg:text-[12px] font-medium text-[#5a3f31] truncate" title={order.shipping_address}>
                               {order.shipping_address}
                             </div>
@@ -298,16 +274,16 @@ export function DashboardContent() {
                               {order.payment_method === 'COD' ? `${order.courier} (COD)` : order.courier}
                             </div>
                           </td>
-                          <td className="px-5 py-4 lg:px-6 hidden sm:table-cell">
+                          <td className="px-3 py-4 lg:px-4 hidden max-w-[100px]">
                             <div className="text-[11px] lg:text-[12px] font-medium text-[#5a3f31] max-w-[140px] lg:max-w-[180px] truncate leading-relaxed" title={order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}>
                               {order.items?.map(i => `${i.quantity}x ${i.name}`).join(", ")}
                             </div>
                           </td>
-                          <td className="px-5 py-4 lg:px-6 text-[12px] lg:text-[13px] font-black text-[#3d261d] tracking-tight text-right sm:text-left">
+                          <td className="px-3 py-4 lg:px-4 text-[12px] lg:text-[13px] font-black text-[#3d261d] tracking-tight text-right sm:text-left">
                             Rp {order.total_amount.toLocaleString('id-ID')}
                           </td>
-                          <td className="px-5 py-4 lg:px-6 text-right">
-                            <span className={`inline-flex items-center justify-center px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider border ${
+                          <td className="px-3 py-4 lg:px-4 text-right">
+                            <span className={`inline-flex items-center justify-center px-2 py-0.5 rounded-md text-[8px] font-bold uppercase tracking-wider border ${
                               order.payment_status === "Awaiting Payment" ? "bg-orange-50 text-orange-600 border-orange-200" :
                               order.payment_status === "Paid" ? "bg-green-50 text-green-600 border-green-200" : 
                               order.payment_status === "Pending (COD)" ? "bg-blue-50 text-blue-600 border-blue-200" :
@@ -318,12 +294,12 @@ export function DashboardContent() {
                                order.payment_status}
                             </span>
                           </td>
-                          {role !== 'Customer' && (
-                            <td className="px-5 py-4 lg:px-6 text-center">
+                          {hasActionableOrders && (
+                            <td className="px-3 py-4 lg:px-4 text-center">
                               {order.payment_status !== 'Paid' && (
                                 <button 
                                   onClick={() => setConfirmModalState({ isOpen: true, orderId: order.id })}
-                                  className="inline-flex items-center justify-center bg-green-50 text-green-600 hover:bg-green-100 px-3 py-1.5 rounded-lg text-[10px] font-bold uppercase tracking-wider transition-colors border border-green-200"
+                                  className="inline-flex items-center justify-center bg-green-50 text-green-600 hover:bg-green-100 px-2 py-0.5 rounded-md text-[8px] font-bold uppercase tracking-wider transition-colors border border-green-200"
                                 >
                                   Approve
                                 </button>
@@ -345,9 +321,6 @@ export function DashboardContent() {
               />
             </div>
           </div>
-        </main>
-      </div>
-
       <ConfirmModal 
         isOpen={confirmModalState.isOpen}
         title="Approve Order"
@@ -361,6 +334,6 @@ export function DashboardContent() {
         }}
         onCancel={() => setConfirmModalState({ isOpen: false, orderId: null })}
       />
-    </div>
+    </>
   );
 }
